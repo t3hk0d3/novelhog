@@ -22,10 +22,10 @@ const USER_EVENTS = ['touchstart', 'wheel', 'keydown', 'mousedown'] as const;
  * and shift the text, until the reader scrolls. Scrolling is saved a moment after it stops and
  * when the page is hidden or left, keyed by chapter in `lib/readingPosition`.
  *
- * An address ending in `#<paragraph id>` opens the chapter at that paragraph instead. Until the
- * reader scrolls, the position they had left the chapter at is kept; once they do, the new one is
- * saved and the `#...` is dropped from the address, so a reload opens where they are now. A
- * paragraph that is not in the chapter is ignored.
+ * An address ending in `#<hash>`, the part of a paragraph id after the chapter's, opens the
+ * chapter at that paragraph instead. Until the reader scrolls, the position they had left the
+ * chapter at is kept; once they do, the new one is saved and the `#...` is dropped from the
+ * address, so a reload opens where they are now. A paragraph that is not in the chapter is ignored.
  *
  * These are layout effects on purpose: the cleanup for the chapter being left must run in the
  * same commit that swaps its text out, before the browser reports the scroll the shorter page
@@ -46,7 +46,7 @@ export function useReadingPosition(chapterId: string, ready: boolean) {
     const id = chapterId;
     const target = savedRatio(id);
     const targetAnchor = savedAnchor(id);
-    const linkedId = hash.slice(1);
+    const linkedId = `${chapterId}-${hash.slice(1)}`;
     const linked =
       isParagraphId(linkedId) && leftVisit.current !== visit ? { id: linkedId, within: 0 } : null;
     const following = linked !== null && offsetOfAnchor(linked) !== null;

@@ -22,7 +22,7 @@ interface Options {
   reducedMotion?: boolean;
   /** Fails every content request with this message. */
   contentError?: string;
-  /** The end of the address, such as `#<paragraph id>`. */
+  /** The end of the address, such as `#<paragraph hash>`. */
   hash?: string;
   /** Start with the chapter list in the cache (a visit from the novel page); false is a direct link. */
   preload?: boolean;
@@ -421,6 +421,7 @@ describe('Reader', () => {
     });
 
     describe('when the address names a paragraph', () => {
+      const LINK = `#${PARAGRAPH.slice(idOf(3).length + 1)}`;
       const saved = () => positions()[idOf(3)]?.[0];
 
       beforeEach(() => {
@@ -432,13 +433,13 @@ describe('Reader', () => {
       });
 
       it('opens there, not where the chapter was left', async () => {
-        mount({ hash: `#${PARAGRAPH}` });
+        mount({ hash: LINK });
         await screen.findByText(`Story text of ${idOf(3)}`);
         expect(scrollTo).toHaveBeenLastCalledWith(0, 700);
       });
 
       it('keeps the place the chapter was left at until the reader scrolls', async () => {
-        mount({ hash: `#${PARAGRAPH}` });
+        mount({ hash: LINK });
         await screen.findByText(`Story text of ${idOf(3)}`);
         scrollPage(700);
         window.dispatchEvent(new Event('pagehide'));
@@ -451,7 +452,7 @@ describe('Reader', () => {
       });
 
       it('stays where the reader has scrolled to when the chapter is downloaded again', async () => {
-        const { chapters, update } = mount({ hash: `#${PARAGRAPH}` });
+        const { chapters, update } = mount({ hash: LINK });
         const text = await screen.findByText(`Story text of ${idOf(3)}`);
         window.dispatchEvent(new Event('wheel'));
         scrollPage(800);
@@ -468,7 +469,7 @@ describe('Reader', () => {
         expect(scrollTo).toHaveBeenLastCalledWith(0, 800);
       });
 
-      it.each(['#CH000000000003-00000000', '#nonsense'])(
+      it.each(['#00000000', '#nonsense', `#${PARAGRAPH}`])(
         'opens where the chapter was left when it has no such paragraph: %s',
         async (hash) => {
           mount({ hash });

@@ -1790,12 +1790,13 @@ manifest makes the app installable.
        text can shift) and is gone once its text is edited, so anything lasting
        that points at a paragraph (later bookmarks and comments) should also
        keep a quote of it to find it again.
-     - Paragraph links: `/novels/<id>/chapters/<id>#<paragraph id>` opens the
-       chapter at that paragraph, held while images load like a remembered
-       position. The remembered position is left alone until the reader
+     - Paragraph links: `/novels/<id>/chapters/<id>#<8 hex digits>` opens the
+       chapter at the paragraph with that hash (the path already names the
+       chapter, so its id is not repeated), held while images load like a
+       remembered position. The remembered position is left alone until the reader
        scrolls; the first save after that also drops the `#...` from the
-       address, so a reload opens at the new position and not at the link. An
-       id that is not in the chapter is ignored.
+       address, so a reload opens at the new position and not at the link. A
+       hash that is not in the chapter is ignored.
      - Reading position: the scroll position of each chapter is remembered in
        `localStorage` (`novelhog.reader.positions`, chapter id to ratio of the
        scrollable distance, time, id of the paragraph at the top of the window

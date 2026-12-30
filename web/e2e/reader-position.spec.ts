@@ -79,7 +79,7 @@ test('a chapter reopens at the same paragraph after the text was laid out anew',
   await expect.poll(async () => Math.abs(await topOf(page, target))).toBeLessThanOrEqual(2);
 });
 
-test('an address with a paragraph id opens there, and a reload keeps the place read since', async ({
+test('an address with a paragraph hash opens there, and a reload keeps the place read since', async ({
   page,
 }, info) => {
   await page.setViewportSize({ width: 360, height: 300 });
@@ -92,15 +92,17 @@ test('an address with a paragraph id opens there, and a reload keeps the place r
   );
   const target = ids[Math.floor(ids.length / 2)] ?? '';
 
+  const hash = target.split('-')[1] ?? '';
+
   // A changed `#` in the open page, as a followed link makes it.
-  await page.evaluate((id) => {
-    window.location.hash = id;
-  }, target);
+  await page.evaluate((value) => {
+    window.location.hash = value;
+  }, hash);
   await expect.poll(async () => Math.abs(await topOf(page, target))).toBeLessThanOrEqual(1);
 
   // The same address opened anew, with the images still to load.
   await page.goto('/');
-  await page.goto(`${address}#${target}`);
+  await page.goto(`${address}#${hash}`);
   await expect(paragraphs.first()).toBeVisible();
   await expect.poll(async () => Math.abs(await topOf(page, target))).toBeLessThanOrEqual(1);
 
