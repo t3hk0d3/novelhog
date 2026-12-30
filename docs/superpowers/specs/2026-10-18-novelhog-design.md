@@ -1771,15 +1771,18 @@ manifest makes the app installable.
        decision logic is the pure module `lib/swipeGesture.ts`; the listeners
        attach whenever the reading area appears (it is absent while the chapter
        list loads on a direct visit).
-     - Paragraph ids: the reader numbers the paragraphs of a chapter as it
-       renders them (`lib/numberParagraphs.ts`) and puts `<chapter id>-<n>`,
-       n from 1, in `data-paragraph-id`. A `p` counts (one that only holds an
-       image too), and so does a list item with text of its own. The server
-       neither stores nor knows the ids. What counts must never change, since
-       saved places refer to the numbers. A new download that adds or removes
-       a paragraph shifts the numbers after it, so anything lasting that
-       points at a paragraph (later bookmarks and comments) should also keep a
-       quote of it to find it again.
+     - Paragraph ids: the reader gives each paragraph of a chapter an id as it
+       renders it (`lib/paragraphIds.ts`), in `data-paragraph-id`:
+       `<chapter id>-<8 hex digits>`, the 32-bit FNV-1a of `<n>:<text>` in
+       UTF-8. The text has its white space collapsed and an image as its alt
+       text; n counts the paragraphs with that same text from 1. A `p` counts
+       (one that only holds an image too), and so does a list item with text of
+       its own. The server neither stores nor knows the ids. How they are made
+       must never change, since saved places refer to them. An id stays when a
+       new download adds or removes other paragraphs (only repeats of the same
+       text can shift) and is gone once its text is edited, so anything lasting
+       that points at a paragraph (later bookmarks and comments) should also
+       keep a quote of it to find it again.
      - Reading position: the scroll position of each chapter is remembered in
        `localStorage` (`novelhog.reader.positions`, chapter id to ratio of the
        scrollable distance, time, id of the paragraph at the top of the window

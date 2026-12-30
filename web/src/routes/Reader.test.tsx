@@ -6,6 +6,7 @@ import type { QueryClient } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Chapter } from '../api/client';
 import { READER_SETTINGS_KEY } from '../hooks/useReaderSettings';
+import { shortHash } from '../lib/paragraphIds';
 import { POSITIONS_KEY, savePosition } from '../lib/readingPosition';
 import { makeChapter, makeChapters } from '../test/fixtures';
 import { renderWithProviders, testClient } from '../test/render';
@@ -58,7 +59,7 @@ function stubApi(state: { chapters: Chapter[] }, contentError?: string) {
       return Promise.resolve(
         Response.json({
           markdown: `Story text of ${id}`,
-          paragraphs: [{ id: `${idOf(3)}-1`, line: 1 }],
+          paragraphs: [{ id: PARAGRAPH, line: 1 }],
         }),
       );
     }
@@ -104,6 +105,8 @@ function mount({
 }
 
 const idOf = (position: number) => makeChapter(position).id;
+/** The only paragraph of chapter 3, as `stubApi` serves it. */
+const PARAGRAPH = `${idOf(3)}-${shortHash(`1:Story text of ${idOf(3)}`)}`;
 const where = () => screen.getByTestId('where').textContent;
 const contentCalls = (fetchMock: ReturnType<typeof vi.fn>) =>
   fetchMock.mock.calls.filter(([url]) => String(url).includes('/content'));
@@ -393,14 +396,14 @@ describe('Reader', () => {
       vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(
         new DOMRect(0, 700, 300, 200),
       );
-      savePosition(idOf(3), 0.5, Date.now(), { id: `${idOf(3)}-1`, within: 0.5 });
+      savePosition(idOf(3), 0.5, Date.now(), { id: PARAGRAPH, within: 0.5 });
       mount();
       await screen.findByText(`Story text of ${idOf(3)}`);
       expect(scrollTo).toHaveBeenLastCalledWith(0, 800);
     });
 
     it('falls back to how far down the page it was when that paragraph is gone', async () => {
-      savePosition(idOf(3), 0.5, Date.now(), { id: `${idOf(3)}-9`, within: 0.5 });
+      savePosition(idOf(3), 0.5, Date.now(), { id: `${idOf(3)}-00000000`, within: 0.5 });
       mount();
       await screen.findByText(`Story text of ${idOf(3)}`);
       expect(scrollTo).toHaveBeenLastCalledWith(0, 1000);
@@ -411,7 +414,7 @@ describe('Reader', () => {
       await screen.findByText(`Story text of ${idOf(3)}`);
       scrollPage(500);
       window.dispatchEvent(new Event('pagehide'));
-      expect(positions()[idOf(3)]?.[2]).toBe(`${idOf(3)}-1`);
+      expect(positions()[idOf(3)]?.[2]).toBe(PARAGRAPH);
     });
 
     it('opens a chapter with no saved position at the top', async () => {

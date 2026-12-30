@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { shortHash } from '../lib/paragraphIds';
 import { ChapterMarkdown } from './ChapterMarkdown';
 
 const PNG = 'data:image/png;base64,iVBORw0KGgo=';
@@ -22,34 +23,41 @@ describe('ChapterMarkdown', () => {
 
   describe('paragraph ids', () => {
     const CHAPTER = 'CH000000000001';
-
-    // Saved places refer to these numbers: if this test fails, they would all move.
-    it('number paragraphs, images and list items down the text, each once', () => {
-      const markdown = `One\n\n![map](${PNG})\n\n- a\n- b\n    - c\n\nTwo\n\n1. x\n\n    y\n1. z`;
-      const { container } = render(<ChapterMarkdown markdown={markdown} chapterId={CHAPTER} />);
-      const marked = [...container.querySelectorAll('[data-paragraph-id]')];
-      expect(marked.map((e) => e.getAttribute('data-paragraph-id'))).toEqual(
-        marked.map((_, n) => `${CHAPTER}-${String(n + 1)}`),
+    const idsOf = (markdown: string) => {
+      const { container, unmount } = render(
+        <ChapterMarkdown markdown={markdown} chapterId={CHAPTER} />,
       );
-      expect(marked.map((e) => e.textContent.trim().charAt(0))).toEqual([
-        'O',
-        '',
-        'a',
-        'b',
-        'c',
-        'T',
-        'x',
-        'y',
-        'z',
+      const ids = [...container.querySelectorAll('[data-paragraph-id]')].map((element) =>
+        element.getAttribute('data-paragraph-id'),
+      );
+      unmount();
+      return ids;
+    };
+
+    it('are on each paragraph, image and list item once', () => {
+      const markdown = `One\n\n![map](${PNG})\n\n- a\n- b\n    - c\n\nTwo\n\n1. x\n\n    y\n1. z`;
+      const texts = ['One', 'map', 'a', 'b', 'c', 'Two', 'x', 'y', 'z'];
+      expect(idsOf(markdown)).toEqual(texts.map((text) => `${CHAPTER}-${shortHash(`1:${text}`)}`));
+    });
+
+    // Saved places refer to these exact ids: if this test fails, they would all be lost.
+    it('never change', () => {
+      expect(idsOf('One *two*\\\nthree\n\nOne *two*\\\nthree')).toEqual([
+        `${CHAPTER}-1db5e9bc`,
+        `${CHAPTER}-c25580b9`,
       ]);
     });
 
-    it('stay the same when the text is rendered again', () => {
-      const { container, rerender } = render(
-        <ChapterMarkdown markdown="One" chapterId={CHAPTER} />,
-      );
-      rerender(<ChapterMarkdown markdown="One" chapterId={CHAPTER} />);
-      expect(container.querySelector('p')).toHaveAttribute('data-paragraph-id', `${CHAPTER}-1`);
+    it('differ for paragraphs with the same text', () => {
+      const ids = idsOf('\\*\n\nOne\n\n\\*\n\n\\*');
+      expect(new Set(ids).size).toBe(4);
+    });
+
+    it('stay when a paragraph is added before them, and change with the text', () => {
+      const [one, two] = idsOf('One\n\nTwo');
+      expect(idsOf('New\n\nOne\n\nTwo').slice(1)).toEqual([one, two]);
+      const [, edited] = idsOf('One\n\nTwo!');
+      expect(edited).not.toBe(two);
     });
 
     it('are left out without a chapter id', () => {

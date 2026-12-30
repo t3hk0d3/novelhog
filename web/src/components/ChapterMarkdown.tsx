@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import Markdown, { type Components, type UrlTransform } from 'react-markdown';
-import { numberParagraphs } from '../lib/numberParagraphs';
+import { identifyParagraphs } from '../lib/paragraphIds';
 
 /** The only image sources a chapter may carry: the inline images the server embeds (spec 8.2). */
 const IMAGE_DATA_URI = /^data:image\/(?:png|jpeg|gif|webp);base64,[A-Za-z0-9+/]*={0,2}$/;
@@ -32,14 +32,14 @@ const components: Components = {
 
 /**
  * A chapter's Markdown as styled elements; raw HTML is never rendered. With a `chapterId` every
- * paragraph carries its id (`lib/numberParagraphs`) in `data-paragraph-id`.
+ * paragraph carries its id (`lib/paragraphIds`) in `data-paragraph-id`.
  */
 export function ChapterMarkdown({ markdown, chapterId }: { markdown: string; chapterId?: string }) {
   return (
     <Markdown
       urlTransform={urlTransform}
       components={components}
-      rehypePlugins={chapterId === undefined ? [] : [[numberParagraphs, chapterId]]}
+      rehypePlugins={chapterId === undefined ? [] : [[identifyParagraphs, chapterId]]}
     >
       {markdown}
     </Markdown>
