@@ -1,5 +1,11 @@
-import { useLayoutEffect } from 'react';
-import { anchorAtTop, offsetOfAnchor, type ParagraphAnchor } from '../lib/paragraphAnchor';
+import { useLayoutEffect, useRef } from 'react';
+import { useLocation } from 'react-router';
+import {
+  anchorAtTop,
+  isParagraphId,
+  offsetOfAnchor,
+  type ParagraphAnchor,
+} from '../lib/paragraphAnchor';
 import { offsetFor, ratioOf, savePosition, savedAnchor, savedRatio } from '../lib/readingPosition';
 
 /** How long after the last scroll the position is written (ms). */
@@ -16,11 +22,21 @@ const USER_EVENTS = ['touchstart', 'wheel', 'keydown', 'mousedown'] as const;
  * and shift the text, until the reader scrolls. Scrolling is saved a moment after it stops and
  * when the page is hidden or left, keyed by chapter in `lib/readingPosition`.
  *
+ * An address ending in `#<paragraph id>` opens the chapter at that paragraph instead. Until the
+ * reader scrolls, the position they had left the chapter at is kept; once they do, the new one is
+ * saved and the `#...` is dropped from the address, so a reload opens where they are now. A
+ * paragraph that is not in the chapter is ignored.
+ *
  * These are layout effects on purpose: the cleanup for the chapter being left must run in the
  * same commit that swaps its text out, before the browser reports the scroll the shorter page
  * causes (that would otherwise be saved as this chapter's position).
  */
 export function useReadingPosition(chapterId: string, ready: boolean) {
+  // The key changes with every visit, so following the same link again goes there again.
+  const { hash, key: visit } = useLocation();
+  /** The visit whose link the reader has scrolled away from: new text must not go back to it. */
+  const leftVisit = useRef<string | null>(null);
+
   useLayoutEffect(() => {
     window.scrollTo(0, 0);
   }, [chapterId]);
@@ -30,12 +46,21 @@ export function useReadingPosition(chapterId: string, ready: boolean) {
     const id = chapterId;
     const target = savedRatio(id);
     const targetAnchor = savedAnchor(id);
+    const linkedId = hash.slice(1);
+    const linked =
+      isParagraphId(linkedId) && leftVisit.current !== visit ? { id: linkedId, within: 0 } : null;
+    const following = linked !== null && offsetOfAnchor(linked) !== null;
     let taken = false;
     let last: { ratio: number; anchor: ParagraphAnchor | null } | null = null;
     let timer: ReturnType<typeof setTimeout> | undefined;
 
     const apply = () => {
-      if (target === null || taken) return;
+      if (taken) return;
+      if (following) {
+        window.scrollTo(0, offsetOfAnchor(linked) ?? 0);
+        return;
+      }
+      if (target === null) return;
       const { scrollHeight } = document.documentElement;
       const offset =
         (targetAnchor && offsetOfAnchor(targetAnchor)) ??
@@ -45,10 +70,19 @@ export function useReadingPosition(chapterId: string, ready: boolean) {
     const flush = () => {
       clearTimeout(timer);
       timer = undefined;
-      if (last !== null) savePosition(id, last.ratio, Date.now(), last.anchor);
+      if (last === null) return;
+      savePosition(id, last.ratio, Date.now(), last.anchor);
       last = null;
+      if (!following) return;
+      leftVisit.current = visit;
+      // Not through the router: that would be a new visit and move the page.
+      if (window.location.hash === hash) {
+        const { pathname, search } = window.location;
+        window.history.replaceState(window.history.state, '', pathname + search);
+      }
     };
     const onScroll = () => {
+      if (following && !taken) return;
       last = {
         ratio: ratioOf(window.scrollY, document.documentElement.scrollHeight, window.innerHeight),
         anchor: anchorAtTop(),
@@ -84,5 +118,5 @@ export function useReadingPosition(chapterId: string, ready: boolean) {
       for (const name of USER_EVENTS) window.removeEventListener(name, onUser);
       flush();
     };
-  }, [chapterId, ready]);
+  }, [chapterId, ready, hash, visit]);
 }

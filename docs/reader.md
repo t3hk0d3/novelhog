@@ -11,6 +11,9 @@ describes every feature of it. (The design reasoning is in section 10 of
 - **Read**: the last button in the chapter details. It opens the reading page at `/novels/<id>/chapters/<id>`.
   Every chapter has such an address, so a link, a bookmark or a new tab works, and the browser's Back button
   returns to the novel.
+- **A link to a paragraph**: add `#<paragraph id>` to that address and the chapter opens at that paragraph. The ids
+  are the same in exported EPUBs. Where you left the chapter is kept until you scroll. If the paragraph is not in
+  the chapter (its text was edited, for example), the chapter opens where you left it.
 
 Only a downloaded chapter has text. For any other chapter the reader shows its [status](#a-chapter-that-is-not-downloaded-yet).
 

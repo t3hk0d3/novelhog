@@ -22,6 +22,8 @@ interface Options {
   reducedMotion?: boolean;
   /** Fails every content request with this message. */
   contentError?: string;
+  /** The end of the address, such as `#<paragraph id>`. */
+  hash?: string;
   /** Start with the chapter list in the cache (a visit from the novel page); false is a direct link. */
   preload?: boolean;
 }
@@ -75,6 +77,7 @@ function mount({
   wide = true,
   reducedMotion = false,
   contentError,
+  hash = '',
   preload = true,
 }: Options = {}) {
   stubMedia(wide, reducedMotion);
@@ -92,7 +95,7 @@ function mount({
         <Route path="/novels/:id/chapters/:chapterId" element={<Reader />} />
       </Routes>
     </>,
-    { client, route: `/novels/${NOVEL}/chapters/${open.id}`, live: true },
+    { client, route: `/novels/${NOVEL}/chapters/${open.id}${hash}`, live: true },
   );
   /** What a live event does: the server's list and the cache change together. */
   const update = (next: Chapter[]) => {
@@ -415,6 +418,64 @@ describe('Reader', () => {
       scrollPage(500);
       window.dispatchEvent(new Event('pagehide'));
       expect(positions()[idOf(3)]?.[2]).toBe(PARAGRAPH);
+    });
+
+    describe('when the address names a paragraph', () => {
+      const saved = () => positions()[idOf(3)]?.[0];
+
+      beforeEach(() => {
+        // The paragraph starts 700 px below the top of the window.
+        vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(
+          new DOMRect(0, 700, 300, 200),
+        );
+        savePosition(idOf(3), 0.5);
+      });
+
+      it('opens there, not where the chapter was left', async () => {
+        mount({ hash: `#${PARAGRAPH}` });
+        await screen.findByText(`Story text of ${idOf(3)}`);
+        expect(scrollTo).toHaveBeenLastCalledWith(0, 700);
+      });
+
+      it('keeps the place the chapter was left at until the reader scrolls', async () => {
+        mount({ hash: `#${PARAGRAPH}` });
+        await screen.findByText(`Story text of ${idOf(3)}`);
+        scrollPage(700);
+        window.dispatchEvent(new Event('pagehide'));
+        expect(saved()).toBe(0.5);
+
+        window.dispatchEvent(new Event('wheel'));
+        scrollPage(800);
+        window.dispatchEvent(new Event('pagehide'));
+        expect(saved()).toBeCloseTo(0.4, 3);
+      });
+
+      it('stays where the reader has scrolled to when the chapter is downloaded again', async () => {
+        const { chapters, update } = mount({ hash: `#${PARAGRAPH}` });
+        const text = await screen.findByText(`Story text of ${idOf(3)}`);
+        window.dispatchEvent(new Event('wheel'));
+        scrollPage(800);
+        window.dispatchEvent(new Event('pagehide'));
+        update(
+          chapters.map((c) =>
+            c.position === 3 ? { ...c, updated_at: '2026-12-30T12:00:00.000Z' } : c,
+          ),
+        );
+        await waitFor(() => {
+          expect(text).not.toBeInTheDocument();
+        });
+        await screen.findByText(`Story text of ${idOf(3)}`);
+        expect(scrollTo).toHaveBeenLastCalledWith(0, 800);
+      });
+
+      it.each(['#CH000000000003-00000000', '#nonsense'])(
+        'opens where the chapter was left when it has no such paragraph: %s',
+        async (hash) => {
+          mount({ hash });
+          await screen.findByText(`Story text of ${idOf(3)}`);
+          expect(scrollTo).toHaveBeenLastCalledWith(0, 1000);
+        },
+      );
     });
 
     it('opens a chapter with no saved position at the top', async () => {

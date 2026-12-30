@@ -78,3 +78,40 @@ test('a chapter reopens at the same paragraph after the text was laid out anew',
   await expect(paragraphs.first()).toBeVisible();
   await expect.poll(async () => Math.abs(await topOf(page, target))).toBeLessThanOrEqual(2);
 });
+
+test('an address with a paragraph id opens there, and a reload keeps the place read since', async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 360, height: 300 });
+  const address = await downloadedChapter(page.request, `${info.project.name}-link`);
+  await page.goto(address);
+  const paragraphs = page.locator('[data-paragraph-id]');
+  await expect(paragraphs.first()).toBeVisible();
+  const ids = await paragraphs.evaluateAll((all) =>
+    all.map((element) => element.getAttribute('data-paragraph-id') ?? ''),
+  );
+  const target = ids[Math.floor(ids.length / 2)] ?? '';
+
+  // A changed `#` in the open page, as a followed link makes it.
+  await page.evaluate((id) => {
+    window.location.hash = id;
+  }, target);
+  await expect.poll(async () => Math.abs(await topOf(page, target))).toBeLessThanOrEqual(1);
+
+  // The same address opened anew, with the images still to load.
+  await page.goto('/');
+  await page.goto(`${address}#${target}`);
+  await expect(paragraphs.first()).toBeVisible();
+  await expect.poll(async () => Math.abs(await topOf(page, target))).toBeLessThanOrEqual(1);
+
+  // Reading on from there drops the `#`, so a reload does not go back to the link.
+  await page.keyboard.press('PageUp');
+  await expect.poll(() => new URL(page.url()).hash).toBe('');
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  await page.waitForTimeout(600); // the scroll ends and is saved
+  const top = await topOf(page, target);
+  expect(top).toBeGreaterThan(50);
+  await page.reload();
+  await expect(paragraphs.first()).toBeVisible();
+  await expect.poll(async () => Math.abs((await topOf(page, target)) - top)).toBeLessThanOrEqual(2);
+});
