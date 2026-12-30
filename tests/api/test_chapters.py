@@ -1,13 +1,17 @@
 """Tests for the chapters routes."""
 
+import re
+
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import insert
 
 from novelhog.domain.exports import Format
 from novelhog.repo import Repo, db
 from novelhog.repo.chapters import apply_toc
 from novelhog.repo.contents import put
 from novelhog.repo.novels import lock_novel
+from novelhog.repo.schema import chapter_contents
 
 BASE = "https://example.org/novel"
 UNKNOWN = "NV000000000000"
@@ -289,6 +293,44 @@ class TestGetChapterContent:
         assert body["markdown"] == "# Two\n\nSome *text*."
         assert body["fetched_at"].endswith("Z")
         assert (body["previous_id"], body["next_id"]) == (ids[0], ids[2])
+
+    def test_get_chapter_content__names_the_paragraphs_by_line(
+        self, client: TestClient, repo: Repo
+    ) -> None:
+        novel_id = _seed(repo, count=1)
+        (only,) = _ids(client, novel_id)
+        _store(repo, only, "One\n\n- a\n- b")
+        found = client.get(_content_url(novel_id, only)).json()["paragraphs"]
+        assert [p["line"] for p in found] == [1, 3, 4]
+        assert all(re.fullmatch(r"PG[a-z0-9]{12}", p["id"]) for p in found)
+
+    def test_get_chapter_content__paragraphs_keep_their_ids_after_a_new_download(
+        self, client: TestClient, repo: Repo
+    ) -> None:
+        novel_id = _seed(repo, count=1)
+        (only,) = _ids(client, novel_id)
+        _store(repo, only, "The gate was shut.\n\nNobody came.")
+        before = client.get(_content_url(novel_id, only)).json()["paragraphs"]
+        _store(repo, only, "A note.\n\nThe gate was closed.\n\nNobody came.")
+        after = client.get(_content_url(novel_id, only)).json()["paragraphs"]
+        assert [p["id"] for p in after[1:]] == [p["id"] for p in before]
+        assert [p["line"] for p in after] == [1, 3, 5]
+
+    def test_get_chapter_content__content_stored_without_ids_keeps_them_too(
+        self, client: TestClient, repo: Repo
+    ) -> None:
+        novel_id = _seed(repo, count=1)
+        (only,) = _ids(client, novel_id)
+        with db.write(repo.engine) as conn:
+            conn.execute(
+                insert(chapter_contents).values(
+                    chapter_id=only, markdown="One\n\nTwo", fetched_at=repo.clock()
+                )
+            )
+        before = client.get(_content_url(novel_id, only)).json()["paragraphs"]
+        _store(repo, only, "Zero\n\nOne\n\nTwo")
+        after = client.get(_content_url(novel_id, only)).json()["paragraphs"]
+        assert [p["id"] for p in after[1:]] == [p["id"] for p in before]
 
     def test_get_chapter_content__ends_have_null_neighbours(
         self, client: TestClient, repo: Repo

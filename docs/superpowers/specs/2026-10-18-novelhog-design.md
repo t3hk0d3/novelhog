@@ -278,7 +278,8 @@ CREATE INDEX chapters_released ON chapters (novel_id, released_at)
 CREATE TABLE chapter_contents (
     chapter_id TEXT PRIMARY KEY REFERENCES chapters (id),
     markdown   TEXT NOT NULL,                    -- images inline as data: URIs
-    fetched_at TEXT NOT NULL
+    fetched_at TEXT NOT NULL,
+    paragraph_ids TEXT,                          -- JSON list in order; NULL = derived on read (§5.4)
 ) STRICT;
 
 CREATE TABLE exports (
@@ -704,14 +705,24 @@ Codes are `snake_case`.
 The UI loads every page of a novel (§10).
 
 `GET /novels/{id}/chapters/{chapter_id}/content` →
-`{chapter: Chapter, markdown: str, fetched_at, previous_id: str | null, next_id:
-str | null}` for reading a chapter in the UI. `markdown` is the stored content
+`{chapter: Chapter, markdown: str, paragraphs: {id, line}[], fetched_at,
+previous_id: str | null, next_id: str | null}` for reading a chapter in the UI. `markdown` is the stored content
 (images inlined as data URIs); a chapter being downloaded again still returns its
 earlier content. `previous_id` and `next_id` are the chapters at the positions
 before and after it, in any state, `null` at either end. `404 not_found` for an
 unknown novel, a chapter that is not the novel's or was removed from its table of
 contents, or one with no stored content (`details.entity` is `novel`, `chapter`
 or `chapter_content`).
+
+`paragraphs` names every paragraph and list item of `markdown` in order: `line` is the
+1-based line it starts on, `id` is `PG` and 12 characters, unique across chapters. It is
+the reference for anything that points into a chapter (the reading position; later
+bookmarks and comments). An id is first derived from the chapter id, the text and, for
+repeated text, its count (`domain/paragraphs.py`), so content stored before ids were kept
+has the same ids on every read. A new download carries them over: an unchanged paragraph
+keeps its id, and so does an edited one that shares at least half of its words with the
+earlier one in its place. A new or rewritten paragraph gets a new id, and the id of a
+removed one is no longer listed, so whatever refers to an id must cope with its absence.
 
 `PATCH /novels/{id}/chapters`
 
@@ -1773,7 +1784,10 @@ manifest makes the app installable.
        list loads on a direct visit).
      - Reading position: the scroll position of each chapter is remembered in
        `localStorage` (`novelhog.reader.positions`, chapter id to ratio of the
-       scrollable distance and time; the 300 most recent chapters). A chapter
+       scrollable distance, time, id of the paragraph at the top of the window
+       and how far down it; the 300 most recent chapters). The paragraph (its
+       `data-paragraph-id`, §5.4) gives the spot; the ratio says how much is
+       read and stands in when the paragraph is unknown or gone. A chapter
        opens at the top, then once its text is in at the remembered spot, held
        while images load and shift the text (3 s) until the reader scrolls. The
        position is saved 400 ms after scrolling stops and when the page is

@@ -1,7 +1,11 @@
+import { isParagraphId, type ParagraphAnchor } from './paragraphAnchor';
+
 /**
- * Where the reader had got to in each chapter, kept in `localStorage` as a ratio of the page's
- * scrollable distance (so it survives a change of text size or window width). Chapters read to
- * the end or never scrolled are not kept; the oldest are dropped past MAX_ENTRIES.
+ * Where the reader had got to in each chapter, kept in `localStorage` as the paragraph at the top
+ * of the window (so it survives a change of text size or window width, and a new download) and as
+ * a ratio of the page's scrollable distance, which says how much is read and stands in when the
+ * paragraph is gone. Chapters read to the end or never scrolled are not kept; the oldest are
+ * dropped past MAX_ENTRIES.
  */
 
 export const POSITIONS_KEY = 'novelhog.reader.positions';
@@ -11,8 +15,14 @@ const FINISHED = 0.97;
 /** Below this the chapter counts as not started. */
 const STARTED = 0.02;
 
-/** chapter id -> [ratio, time it was saved (ms)] */
-type Positions = Record<string, [number, number]>;
+/** [ratio, time it was saved (ms)], then the paragraph id and how far down it, if known. */
+type Position = [number, number] | [number, number, string, number];
+/** By chapter id. */
+type Positions = Record<string, Position>;
+
+const isRatio = (value: unknown): value is number =>
+  typeof value === 'number' && value >= 0 && value <= 1;
+const rounded = (ratio: number) => Math.round(ratio * 10_000) / 10_000;
 
 function load(): Positions {
   try {
@@ -20,11 +30,11 @@ function load(): Positions {
     if (typeof stored !== 'object' || stored === null || Array.isArray(stored)) return {};
     const positions: Positions = {};
     for (const [id, value] of Object.entries(stored)) {
-      if (!Array.isArray(value) || value.length !== 2) continue;
-      const [ratio, at] = value as unknown[];
-      if (typeof ratio !== 'number' || typeof at !== 'number') continue;
-      if (!(ratio >= 0 && ratio <= 1) || !Number.isFinite(at)) continue;
-      positions[id] = [ratio, at];
+      if (!Array.isArray(value)) continue;
+      const [ratio, at, paragraph, within] = value as unknown[];
+      if (!isRatio(ratio) || typeof at !== 'number' || !Number.isFinite(at)) continue;
+      positions[id] =
+        isParagraphId(paragraph) && isRatio(within) ? [ratio, at, paragraph, within] : [ratio, at];
     }
     return positions;
   } catch {
@@ -48,12 +58,25 @@ export function savedRatio(chapterId: string): number | null {
   return ratio >= STARTED && ratio < FINISHED ? ratio : null;
 }
 
-export function savePosition(chapterId: string, ratio: number, now: number = Date.now()): void {
+/** The paragraph the chapter was left at, or null if it is not known. */
+export function savedAnchor(chapterId: string): ParagraphAnchor | null {
+  const [, , id, within] = load()[chapterId] ?? [];
+  return id !== undefined && within !== undefined ? { id, within } : null;
+}
+
+export function savePosition(
+  chapterId: string,
+  ratio: number,
+  now: number = Date.now(),
+  anchor: ParagraphAnchor | null = null,
+): void {
   const positions = load();
   if (ratio < STARTED) {
     Reflect.deleteProperty(positions, chapterId);
   } else {
-    positions[chapterId] = [Math.round(ratio * 10_000) / 10_000, now];
+    positions[chapterId] = anchor
+      ? [rounded(ratio), now, anchor.id, rounded(anchor.within)]
+      : [rounded(ratio), now];
   }
   const ids = Object.keys(positions);
   if (ids.length > MAX_ENTRIES) {

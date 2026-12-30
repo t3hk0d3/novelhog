@@ -9,6 +9,7 @@ from novelhog.api.schemas import (
     Chapter,
     ChapterContent,
     ChapterPage,
+    ChapterParagraph,
     ChapterPatch,
     ChapterPatchResult,
     ChapterRange,
@@ -59,6 +60,7 @@ def get_chapter_content(novel_id: NovelId, chapter_id: ChapterId, repo: RepoDep)
     return ChapterContent(
         chapter=Chapter.model_validate(text.chapter.to_json()),
         markdown=text.markdown,
+        paragraphs=[ChapterParagraph(id=p.id, line=p.line) for p in text.paragraphs],
         fetched_at=format_time(text.fetched_at),
         previous_id=text.previous_id,
         next_id=text.next_id,

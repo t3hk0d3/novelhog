@@ -20,6 +20,34 @@ describe('ChapterMarkdown', () => {
     });
   });
 
+  describe('paragraph ids', () => {
+    it('are on each paragraph and list item once, matched by line', () => {
+      const markdown = 'One\n\n- a\n- b\n    - c\n\nTwo\n\n1. x\n\n    y\n1. z';
+      const lines = [1, 3, 4, 5, 7, 9, 11, 12];
+      const paragraphs = lines.map((line) => ({ id: `PG${String(line)}`, line }));
+      const { container } = render(<ChapterMarkdown markdown={markdown} paragraphs={paragraphs} />);
+      const marked = [...container.querySelectorAll('[data-paragraph-id]')];
+      expect(marked.map((e) => e.getAttribute('data-paragraph-id'))).toEqual(
+        paragraphs.map((p) => p.id),
+      );
+      expect(marked.map((e) => e.textContent.trim()[0])).toEqual([
+        'O',
+        'a',
+        'b',
+        'c',
+        'T',
+        'x',
+        'y',
+        'z',
+      ]);
+    });
+
+    it('are left out where none is given', () => {
+      const { container } = render(<ChapterMarkdown markdown={'One\n\n- a'} />);
+      expect(container.querySelector('[data-paragraph-id]')).toBeNull();
+    });
+  });
+
   describe('image with a data:image/png URI', () => {
     it('is not loaded lazily: the data is already here, and lazy images would keep their height unknown', () => {
       render(<ChapterMarkdown markdown={`![a map](${PNG})`} />);

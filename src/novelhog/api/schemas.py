@@ -129,15 +129,27 @@ class Chapter(BaseModel):
     updated_at: str
 
 
+class ChapterParagraph(BaseModel):
+    """A paragraph (or list item) of a chapter: its id and the Markdown line it starts on (1-based).
+
+    The id stays with the paragraph when the chapter is downloaded again, also after small edits.
+    """
+
+    id: str
+    line: int
+
+
 class ChapterContent(BaseModel):
     """`GET /api/v1/novels/{id}/chapters/{chapter_id}/content`: a downloaded chapter to read.
 
-    `markdown` is the stored chapter text, images inlined as data URIs; `previous_id` and `next_id`
-    are the chapters at the positions around it (any state), null at either end.
+    `markdown` is the stored chapter text, images inlined as data URIs, and `paragraphs` its
+    paragraphs in order; `previous_id` and `next_id` are the chapters at the positions around it
+    (any state), null at either end.
     """
 
     chapter: Chapter
     markdown: str
+    paragraphs: list[ChapterParagraph]
     fetched_at: str
     previous_id: str | None
     next_id: str | None

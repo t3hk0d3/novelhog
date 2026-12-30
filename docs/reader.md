@@ -122,7 +122,9 @@ The reader remembers how far you got in each chapter and reopens it there.
 
 - The position is saved a moment after you stop scrolling, and when you leave the page or switch away from the
   browser.
-- It is stored as a fraction of the chapter, so it still fits after you change the text size or the window width.
+- It is stored as the paragraph at the top of the window, so it still fits after you change the text size or the
+  window width, and after the chapter is downloaded again. If that paragraph is gone, the reader uses how far down
+  the page you were instead.
 - When the text appears, the page jumps to the saved spot and **holds it for about three seconds** while images
   load and push the text down, until you scroll yourself.
 - A chapter you read to the end (97% or more) or left at the very top is forgotten and opens at the top again.
@@ -156,7 +158,7 @@ server and nothing follows you to another device.
 | Key | Content |
 |---|---|
 | `novelhog.reader` | Text size, line width, the chosen theme and font, your own themes and fonts. |
-| `novelhog.reader.positions` | Where you left each chapter (a fraction and a time). |
+| `novelhog.reader.positions` | Where you left each chapter (a fraction, a time and a paragraph). |
 
 Clearing the site's data resets them. If the browser blocks storage (some private modes), the reader still works
 and simply forgets everything when you close it.

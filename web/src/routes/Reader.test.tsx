@@ -12,6 +12,7 @@ import { renderWithProviders, testClient } from '../test/render';
 import { Reader } from './Reader';
 
 const NOVEL = 'NV000000000001';
+const PARAGRAPH = 'PG000000000001';
 
 interface Options {
   chapters?: Chapter[];
@@ -55,7 +56,12 @@ function stubApi(state: { chapters: Chapter[] }, contentError?: string) {
           Response.json({ error: { code: 'not_found', message: contentError } }, { status: 404 }),
         );
       }
-      return Promise.resolve(Response.json({ markdown: `Story text of ${id}` }));
+      return Promise.resolve(
+        Response.json({
+          markdown: `Story text of ${id}`,
+          paragraphs: [{ id: PARAGRAPH, line: 1 }],
+        }),
+      );
     }
     return Promise.resolve(Response.json({ items: state.chapters, total: state.chapters.length }));
   });
@@ -361,7 +367,7 @@ describe('Reader', () => {
       window.dispatchEvent(new Event('scroll'));
     }
     const positions = () =>
-      JSON.parse(localStorage.getItem(POSITIONS_KEY) ?? '{}') as Record<string, [number, number]>;
+      JSON.parse(localStorage.getItem(POSITIONS_KEY) ?? '{}') as Record<string, unknown[]>;
     const scrollTo_calls_clear = () => {
       scrollTo.mockClear();
     };
@@ -371,6 +377,7 @@ describe('Reader', () => {
     });
 
     afterEach(() => {
+      vi.restoreAllMocks();
       Reflect.deleteProperty(window, 'scrollY');
       Reflect.deleteProperty(window, 'innerHeight');
       Reflect.deleteProperty(document.documentElement, 'scrollHeight');
@@ -381,6 +388,31 @@ describe('Reader', () => {
       mount();
       await screen.findByText(`Story text of ${idOf(3)}`);
       expect(scrollTo).toHaveBeenLastCalledWith(0, 1000);
+    });
+
+    it('opens at the paragraph it was left at, wherever that is now', async () => {
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(0, 700, 300, 200),
+      );
+      savePosition(idOf(3), 0.5, Date.now(), { id: PARAGRAPH, within: 0.5 });
+      mount();
+      await screen.findByText(`Story text of ${idOf(3)}`);
+      expect(scrollTo).toHaveBeenLastCalledWith(0, 800);
+    });
+
+    it('falls back to how far down the page it was when that paragraph is gone', async () => {
+      savePosition(idOf(3), 0.5, Date.now(), { id: 'PG000000000009', within: 0.5 });
+      mount();
+      await screen.findByText(`Story text of ${idOf(3)}`);
+      expect(scrollTo).toHaveBeenLastCalledWith(0, 1000);
+    });
+
+    it('saves the paragraph at the top of the window', async () => {
+      mount();
+      await screen.findByText(`Story text of ${idOf(3)}`);
+      scrollPage(500);
+      window.dispatchEvent(new Event('pagehide'));
+      expect(positions()[idOf(3)]?.[2]).toBe(PARAGRAPH);
     });
 
     it('opens a chapter with no saved position at the top', async () => {

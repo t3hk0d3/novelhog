@@ -5,6 +5,7 @@ import {
   offsetFor,
   ratioOf,
   savePosition,
+  savedAnchor,
   savedRatio,
 } from './readingPosition';
 
@@ -84,6 +85,22 @@ describe('savePosition and savedRatio', () => {
     expect(savedRatio('CH1')).toBeNull();
     expect(savedRatio('CH2')).toBeNull();
     expect(savedRatio('CH3')).toBeNull();
+  });
+
+  it('remembers the paragraph too, when there is one', () => {
+    const anchor = { id: 'PGabcdefghij12', within: 0.25 };
+    savePosition('CH1', 0.4, 1000, anchor);
+    savePosition('CH2', 0.4, 1000);
+    expect(savedAnchor('CH1')).toEqual(anchor);
+    expect(savedRatio('CH1')).toBeCloseTo(0.4, 5);
+    expect(savedAnchor('CH2')).toBeNull();
+    expect(savedAnchor('CHx')).toBeNull();
+  });
+
+  it('keeps the ratio when the stored paragraph is malformed', () => {
+    localStorage.setItem(POSITIONS_KEY, JSON.stringify({ CH1: [0.5, 1, '"]', 0.1] }));
+    expect(savedAnchor('CH1')).toBeNull();
+    expect(savedRatio('CH1')).toBe(0.5);
   });
 
   it('survives storage that throws', () => {

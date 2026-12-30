@@ -1,5 +1,6 @@
 import { useLayoutEffect } from 'react';
-import { offsetFor, ratioOf, savePosition, savedRatio } from '../lib/readingPosition';
+import { anchorAtTop, offsetOfAnchor, type ParagraphAnchor } from '../lib/paragraphAnchor';
+import { offsetFor, ratioOf, savePosition, savedAnchor, savedRatio } from '../lib/readingPosition';
 
 /** How long after the last scroll the position is written (ms). */
 const SAVE_MS = 400;
@@ -28,23 +29,30 @@ export function useReadingPosition(chapterId: string, ready: boolean) {
     if (!ready) return;
     const id = chapterId;
     const target = savedRatio(id);
+    const targetAnchor = savedAnchor(id);
     let taken = false;
-    let last: number | null = null;
+    let last: { ratio: number; anchor: ParagraphAnchor | null } | null = null;
     let timer: ReturnType<typeof setTimeout> | undefined;
 
     const apply = () => {
       if (target === null || taken) return;
       const { scrollHeight } = document.documentElement;
-      window.scrollTo(0, offsetFor(target, scrollHeight, window.innerHeight));
+      const offset =
+        (targetAnchor && offsetOfAnchor(targetAnchor)) ??
+        offsetFor(target, scrollHeight, window.innerHeight);
+      window.scrollTo(0, offset);
     };
     const flush = () => {
       clearTimeout(timer);
       timer = undefined;
-      if (last !== null) savePosition(id, last);
+      if (last !== null) savePosition(id, last.ratio, Date.now(), last.anchor);
       last = null;
     };
     const onScroll = () => {
-      last = ratioOf(window.scrollY, document.documentElement.scrollHeight, window.innerHeight);
+      last = {
+        ratio: ratioOf(window.scrollY, document.documentElement.scrollHeight, window.innerHeight),
+        anchor: anchorAtTop(),
+      };
       timer ??= setTimeout(flush, SAVE_MS);
     };
     const onUser = () => {
