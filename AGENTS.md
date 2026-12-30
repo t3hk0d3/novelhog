@@ -39,6 +39,7 @@ src/novelhog/
 ├── images.py             # Image manipulation and resizing
 ├── log.py                # Structlog configuration
 ├── net.py                # Network client utilities
+├── paragraph_ids.py      # Paragraph ids for exports; must match web/src/lib/paragraphIds.ts
 ├── storage.py            # Local filesystem disk storage management
 └── vapid.py              # Web Push VAPID keys handling
 web/                      # React 19 SPA frontend

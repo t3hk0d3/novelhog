@@ -1300,6 +1300,7 @@ Package `novelhog`, under `src/novelhog/`.
 | `chapter_store` | Worker-side read access to stored chapter Markdown (`get(chapter_id)`), over `repo` |
 | `storage` | `StaticStorage`: `put(key, data, mime, download_name=None)`, `put_file(key, path, mime, download_name=None)`, `get(key) -> bytes \| None`, `delete(key)`, `url(key) -> str`. v1: `LocalStaticStorage`; `cover_key(novel_id, data, ext)` |
 | `exporter` | Format-neutral export pipeline (§8.5): the `Exporter` protocol, the registry and `build(fmt, book, out)`. v1 registers one exporter, `exporter.epub` (`ebooklib`; Markdown → XHTML with `markdown-it-py`, raw HTML disabled; cover; inline images extracted to EPUB items and converted per §8.4) |
+| `paragraph_ids` | The ids of a chapter's paragraphs, set on its parsed Markdown for an export; the same ones the reader gives (§10) |
 | `images` | Pillow helpers: `sniff`, `downscale(data, mime, max_dimension)`, `convert_for(data, mime, accepted) -> (data, mime)`, pixel-count guard |
 | `notifications.rules` | `match(event, novel) -> NotificationMessage(title, body, url, icon) \| None` (§6.6, §8.6) |
 | `notifications.channels` | `NotificationChannel` protocol: `name: str`, `send(subscription, message) -> Delivered \| Gone \| Failed(reason)`. Registry `name → channel`. v1: `WebPushChannel` (`pywebpush`, VAPID keys from `settings`; `404`/`410` → `Gone`). Later: `TelegramChannel` |
@@ -1478,6 +1479,9 @@ flowchart LR
   "Chapter <position>").
 - The cover, when present, is the book cover.
 - Inline `data:` images become EPUB image items, converted per §8.4.
+- Each paragraph has its paragraph id (§10, *Paragraph ids*) as its `id`, on the
+  list item for a tight list, so links can point at
+  `chapter_<position>.xhtml#<paragraph id>`.
 - Metadata: title, identifier (`urn:novelhog:<export_id>`), `dc:language` (the
   novel's `language`, else `en`), modification date.
 - Every text that goes into XML (titles, metadata) has XML-invalid characters
@@ -1774,11 +1778,14 @@ manifest makes the app installable.
      - Paragraph ids: the reader gives each paragraph of a chapter an id as it
        renders it (`lib/paragraphIds.ts`), in `data-paragraph-id`:
        `<chapter id>-<8 hex digits>`, the 32-bit FNV-1a of `<n>:<text>` in
-       UTF-8. The text has its white space collapsed and an image as its alt
-       text; n counts the paragraphs with that same text from 1. A `p` counts
+       UTF-8. The text has an image as its alt text, asterisks left out
+       (Markdown parsers differ on which ones are emphasis) and its white
+       space, U+0085 included, collapsed; n counts the paragraphs with that same text from 1. A `p` counts
        (one that only holds an image too), and so does a list item with text of
-       its own. The server neither stores nor knows the ids. How they are made
-       must never change, since saved places refer to them. An id stays when a
+       its own. The ids are not stored; an export makes the same ones (§8.5,
+       `paragraph_ids.py`), and `tests/fixtures/paragraph_ids.json` holds both
+       to the same values. How they are made must never change, since saved
+       places and exported books refer to them. An id stays when a
        new download adds or removes other paragraphs (only repeats of the same
        text can shift) and is gone once its text is edited, so anything lasting
        that points at a paragraph (later bookmarks and comments) should also

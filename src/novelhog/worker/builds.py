@@ -51,7 +51,7 @@ def book_input(
     for chapter_id in sorted(headings, key=lambda i: headings[i][0]):
         position, title = headings[chapter_id]
         chapters.append(
-            BookChapter(position, title or f"Chapter {position}", store.get(chapter_id))
+            BookChapter(chapter_id, position, title or f"Chapter {position}", store.get(chapter_id))
         )
     return BookInput(
         identifier=claim.export_id,

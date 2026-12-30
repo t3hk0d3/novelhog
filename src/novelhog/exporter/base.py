@@ -9,8 +9,9 @@ from novelhog.domain.exports import Format
 
 @dataclass(frozen=True)
 class BookChapter:
-    """One chapter of a book: its position, title and Markdown body."""
+    """One chapter of a book: its id, position, title and Markdown body."""
 
+    id: str
     position: int
     title: str
     markdown: str

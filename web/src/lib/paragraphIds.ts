@@ -4,6 +4,8 @@ type Element = NonNullable<ExtraProps['node']>;
 type Parent = Pick<Element, 'children'>;
 
 const BLOCKS = ['p', 'ul', 'ol'];
+/** Python counts U+0085 (next line) as white space and JavaScript does not. */
+const SPACE = /[\s\u0085]+/g;
 
 /**
  * 32-bit FNV-1a of the UTF-8 text as 8 hex digits. Not `crypto.subtle`: browsers only have that
@@ -38,10 +40,12 @@ function textOf(parent: Parent): string {
 /**
  * Rehype plugin: gives each paragraph of a chapter the id `<chapter id>-<hash>`. A paragraph is a
  * `p` (one that only holds an image too) or a list item with text of its own. The hash is of
- * `<n>:<text>`, white space collapsed, n counting the paragraphs with that same text from 1.
+ * `<n>:<text>`, n counting the paragraphs with that same text from 1. The text has its asterisks
+ * left out (Markdown parsers differ on which ones are emphasis) and its white space collapsed.
  *
  * So an id stays when paragraphs around it come and go, and is gone once the text is edited.
- * Saved places in a chapter refer to these ids: how they are made must never change.
+ * Saved places and exported books refer to these ids: how they are made must never change. The
+ * server makes the same ones for exports (`src/novelhog/paragraph_ids.py`).
  */
 export function identifyParagraphs(chapterId: string) {
   return (tree: Parent) => {
@@ -50,7 +54,7 @@ export function identifyParagraphs(chapterId: string) {
       for (const child of parent.children) {
         if (child.type !== 'element') continue;
         if (child.tagName === 'p' || (child.tagName === 'li' && !holdsBlock(child))) {
-          const text = textOf(child).replace(/\s+/g, ' ').trim();
+          const text = textOf(child).replaceAll('*', '').replace(SPACE, ' ').trim();
           const n = (seen.get(text) ?? 0) + 1;
           seen.set(text, n);
           child.properties.dataParagraphId = `${chapterId}-${shortHash(`${String(n)}:${text}`)}`;

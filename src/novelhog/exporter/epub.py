@@ -16,6 +16,7 @@ from novelhog.domain.exports import FORMATS, Format
 from novelhog.domain.text import strip_xml_invalid
 from novelhog.exporter.base import BookInput
 from novelhog.images import convert_for, sniff
+from novelhog.paragraph_ids import set_paragraph_ids
 
 _DATA_URI = re.compile(r"^data:([^;,]+);base64,(.*)$", re.DOTALL)
 _EXTENSIONS = {"image/jpeg": "jpg", "image/png": "png", "image/gif": "gif"}
@@ -73,6 +74,7 @@ class EpubExporter:
                 strip_xml_invalid(chapter.title).strip() or f"Chapter {chapter.position}"
             )
             tokens = self._markdown.parse(strip_xml_invalid(chapter.markdown))
+            set_paragraph_ids(chapter.id, tokens)
             for token in tokens:
                 for child in token.children or []:
                     if child.type == "image":

@@ -11,6 +11,7 @@ from PIL import Image
 
 from novelhog.exporter.base import BookChapter, BookInput
 from novelhog.exporter.epub import EpubExporter
+from novelhog.paragraph_ids import short_hash
 
 NS = {
     "c": "urn:oasis:names:tc:opendocument:xmlns:container",
@@ -68,7 +69,10 @@ def _chapter_docs(z: zipfile.ZipFile) -> list[str]:
     return sorted(n for n in z.namelist() if "chapter_" in n)
 
 
-CH = [BookChapter(2, "Second", "two"), BookChapter(1, "First", "one")]
+CH = [
+    BookChapter("CH000000000002", 2, "Second", "two"),
+    BookChapter("CH000000000001", 1, "First", "one"),
+]
 
 
 class TestEpubExporter:
@@ -83,7 +87,7 @@ class TestEpubExporter:
         assert any(n.endswith("nav.xhtml") for n in z.namelist())
 
     def test_build__spine_and_nav_follow_position_order(self, tmp_path: Path) -> None:
-        z = _build(tmp_path, _book([BookChapter(3, "Third", "c"), *CH]))
+        z = _build(tmp_path, _book([BookChapter("CH000000000003", 3, "Third", "c"), *CH]))
         opf = _opf(z)
         hrefs = {i.get("id"): i.get("href") for i in opf.findall(".//o:manifest/o:item", NS)}
         spine = [hrefs[r.get("idref")] for r in opf.findall(".//o:spine/o:itemref", NS)]
@@ -100,14 +104,16 @@ class TestEpubExporter:
         assert heads == ["First", "Second"]
 
     def test_build__empty_title_falls_back_to_chapter_position(self, tmp_path: Path) -> None:
-        z = _build(tmp_path, _book([BookChapter(7, "\x00", "x")]))
+        z = _build(tmp_path, _book([BookChapter("CH000000000007", 7, "\x00", "x")]))
         doc = ET.fromstring(z.read(_chapter_docs(z)[0]))
         assert doc.find(".//x:h1", NS).text == "Chapter 7"  # type: ignore[union-attr]
 
     def test_build__mislabelled_webp_leaves_no_webp(self, tmp_path: Path) -> None:
         webp = _img("WEBP")
         md = _data_md(webp, "image/png")
-        z = _build(tmp_path, _book([BookChapter(1, "A", md)], cover=(webp, "image/png")))
+        z = _build(
+            tmp_path, _book([BookChapter("CH000000000001", 1, "A", md)], cover=(webp, "image/png"))
+        )
         for name in z.namelist():
             assert not name.endswith(".webp")
             if "images/" in name or "cover." in name:
@@ -115,13 +121,16 @@ class TestEpubExporter:
 
     def test_build__truncated_image_dropped_and_book_builds(self, tmp_path: Path) -> None:
         md = "x " + _data_md(b"GIF89a", "image/gif")
-        z = _build(tmp_path, _book([BookChapter(1, "A", md)], cover=(b"GIF89a", "image/gif")))
+        z = _build(
+            tmp_path,
+            _book([BookChapter("CH000000000001", 1, "A", md)], cover=(b"GIF89a", "image/gif")),
+        )
         assert not [n for n in z.namelist() if "img_" in n or "cover." in n]
         assert "<img" not in z.read(_chapter_docs(z)[0]).decode()
 
     def test_build__invalid_base64_image_becomes_alt_text(self, tmp_path: Path) -> None:
         md = "![the alt](data:image/png;base64,!!!)"
-        z = _build(tmp_path, _book([BookChapter(1, "A", md)]))
+        z = _build(tmp_path, _book([BookChapter("CH000000000001", 1, "A", md)]))
         assert "the alt" in z.read(_chapter_docs(z)[0]).decode()
 
     def test_build__sets_cover_converted(self, tmp_path: Path) -> None:
@@ -158,7 +167,7 @@ class TestEpubExporter:
 
     def test_build__inline_images_become_items(self, tmp_path: Path) -> None:
         md = _data_md(_img("PNG"), "image/png")
-        z = _build(tmp_path, _book([BookChapter(1, "A", md)]))
+        z = _build(tmp_path, _book([BookChapter("CH000000000001", 1, "A", md)]))
         names = [n for n in z.namelist() if "img_" in n]
         assert len(names) == 1
         doc = ET.fromstring(z.read(_chapter_docs(z)[0]))
@@ -171,7 +180,7 @@ class TestEpubExporter:
             + "\n\n"
             + _data_md(_img("WEBP", "RGBA"), "image/webp")
         )
-        z = _build(tmp_path, _book([BookChapter(1, "A", md)]))
+        z = _build(tmp_path, _book([BookChapter("CH000000000001", 1, "A", md)]))
         assert not any("webp" in n for n in z.namelist())
         opf = z.read([n for n in z.namelist() if n.endswith(".opf")][0]).decode()
         assert "webp" not in opf
@@ -179,7 +188,9 @@ class TestEpubExporter:
         assert "image/jpeg" in opf
 
     def test_build__raw_html_is_literal(self, tmp_path: Path) -> None:
-        z = _build(tmp_path, _book([BookChapter(1, "A", "<script>alert(1)</script> hi")]))
+        z = _build(
+            tmp_path, _book([BookChapter("CH000000000001", 1, "A", "<script>alert(1)</script> hi")])
+        )
         raw = z.read(_chapter_docs(z)[0]).decode()
         assert "<script>" not in raw
         assert "&lt;script&gt;" in raw
@@ -199,7 +210,7 @@ class TestEpubExporter:
 
     def test_build__every_xml_document_is_well_formed(self, tmp_path: Path) -> None:
         md = '# h\n\n& < > "q" `code` [l](http://x)\n\n' + _data_md(_img("GIF"), "image/gif")
-        z = _build(tmp_path, _book(CH + [BookChapter(3, "A & B <c>", md)]))
+        z = _build(tmp_path, _book(CH + [BookChapter("CH000000000003", 3, "A & B <c>", md)]))
         for name in z.namelist():
             if name.endswith((".xhtml", ".opf", ".ncx", ".xml")):
                 ET.fromstring(z.read(name))
@@ -207,7 +218,12 @@ class TestEpubExporter:
 
 class TestEpubExporter__WithXmlInvalidCharacters:
     def test_build__removes_them_and_builds(self, tmp_path: Path) -> None:
-        z = _build(tmp_path, _book([BookChapter(1, "Ti\x00tle\x0b", "bo\x00dy")], title="Bo\x01ok"))
+        z = _build(
+            tmp_path,
+            _book(
+                [BookChapter("CH000000000001", 1, "Ti\x00tle\x0b", "bo\x00dy")], title="Bo\x01ok"
+            ),
+        )
         meta = _opf(z).find("o:metadata", NS)
         assert meta.find("dc:title", NS).text == "Book"  # type: ignore[union-attr]
         doc = ET.fromstring(z.read(_chapter_docs(z)[0]))
@@ -218,3 +234,14 @@ class TestEpubExporter__WithNoChapters:
     def test_build__raises_value_error(self, tmp_path: Path) -> None:
         with pytest.raises(ValueError, match="chapters"):
             EpubExporter().build(_book([]), tmp_path / "x.epub")
+
+    def test_build__paragraphs_and_list_items_have_the_readers_ids(self, tmp_path: Path) -> None:
+        chapter = "CH000000000001"
+        md = f"One\n\n{_data_md(_img('PNG'), 'image/png')}\n\n- a\n    - b\n\n1. x\n\n    y\n1. z"
+        z = _build(tmp_path, _book([BookChapter(chapter, 1, "A", md)]))
+        doc = ET.fromstring(z.read(_chapter_docs(z)[0]))
+        found = [(e.tag.split("}")[1], e.get("id")) for e in doc.findall(".//x:body//*[@id]", NS)]
+        tags = [("p", "One"), ("p", "alt"), ("li", "a"), ("li", "b"), ("p", "x"), ("p", "y")]
+        assert found == [
+            (tag, f"{chapter}-{short_hash(f'1:{text}')}") for tag, text in [*tags, ("p", "z")]
+        ]

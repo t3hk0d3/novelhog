@@ -1,0 +1,124 @@
+{
+  "hashes": [
+    {
+      "text": "",
+      "hash": "811c9dc5"
+    },
+    {
+      "text": "a",
+      "hash": "e40c292c"
+    },
+    {
+      "text": "foobar",
+      "hash": "bf9cf968"
+    },
+    {
+      "text": "\u4ed6\u6572\u4e86\u4e24\u6b21\u95e8",
+      "hash": "141ca93c"
+    }
+  ],
+  "chapters": [
+    {
+      "name": "paragraphs",
+      "chapter_id": "CH000000000001",
+      "markdown": "One\n\nTwo",
+      "ids": [
+        "CH000000000001-d612048a",
+        "CH000000000001-21f5d090"
+      ]
+    },
+    {
+      "name": "repeated text",
+      "chapter_id": "CH000000000001",
+      "markdown": "\\*\n\nOne\n\n\\*\n\n\\*",
+      "ids": [
+        "CH000000000001-15eb20d2",
+        "CH000000000001-d612048a",
+        "CH000000000001-97f2a93d",
+        "CH000000000001-8df05ae8"
+      ]
+    },
+    {
+      "name": "emphasis and a hard break",
+      "chapter_id": "CH000000000001",
+      "markdown": "One *two* **three**\\\nfour",
+      "ids": [
+        "CH000000000001-b81f3648"
+      ]
+    },
+    {
+      "name": "escaped characters",
+      "chapter_id": "CH000000000001",
+      "markdown": "\\- not a list \\[x\\] \\& 1\\. \\<b\\>",
+      "ids": [
+        "CH000000000001-26dd2620"
+      ]
+    },
+    {
+      "name": "images",
+      "chapter_id": "CH000000000001",
+      "markdown": "![a map](data:image/png;base64,iVBORw0KGgo=)\n\n![](data:image/png;base64,iVBORw0KGgo=)\n\nSee ![it](data:image/png;base64,iVBORw0KGgo=) here\n\n\\[image unavailable\\]",
+      "ids": [
+        "CH000000000001-72d399bb",
+        "CH000000000001-15eb20d2",
+        "CH000000000001-83c17548",
+        "CH000000000001-73643ce5"
+      ]
+    },
+    {
+      "name": "tight and nested lists",
+      "chapter_id": "CH000000000001",
+      "markdown": "- a\n- b\n    - c\n\nTwo",
+      "ids": [
+        "CH000000000001-342479c9",
+        "CH000000000001-31247510",
+        "CH000000000001-322476a3",
+        "CH000000000001-21f5d090"
+      ]
+    },
+    {
+      "name": "list in a list item",
+      "chapter_id": "CH000000000001",
+      "markdown": "-   - a\n    - b",
+      "ids": [
+        "CH000000000001-342479c9",
+        "CH000000000001-31247510"
+      ]
+    },
+    {
+      "name": "loose list",
+      "chapter_id": "CH000000000001",
+      "markdown": "1. x\n\n    y\n1. z",
+      "ids": [
+        "CH000000000001-2b246b9e",
+        "CH000000000001-2c246d31",
+        "CH000000000001-29246878"
+      ]
+    },
+    {
+      "name": "unusual white space",
+      "chapter_id": "CH000000000001",
+      "markdown": "\u3000One\u00a0\u00a0two\ufeff three\u0085four\n\n\u0085Five\ufeff",
+      "ids": [
+        "CH000000000001-b81f3648",
+        "CH000000000001-3c458fba"
+      ]
+    },
+    {
+      "name": "text without spaces",
+      "chapter_id": "CH000000000001",
+      "markdown": "\u4ed6\u6572\u4e86*\u4e24\u6b21*\u95e8\u3002",
+      "ids": [
+        "CH000000000001-4ac35596"
+      ]
+    },
+    {
+      "name": "asterisks that parsers read differently",
+      "chapter_id": "CH000000000001",
+      "markdown": "$**\u20ac5 said**! 2 \\* 3",
+      "ids": [
+        "CH000000000001-d8ed1d6a"
+      ]
+    }
+  ]
+}
