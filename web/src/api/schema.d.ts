@@ -359,9 +359,8 @@ export interface components {
          * ChapterContent
          * @description `GET /api/v1/novels/{id}/chapters/{chapter_id}/content`: a downloaded chapter to read.
          *
-         *     `markdown` is the stored chapter text, images inlined as data URIs, and `paragraphs` its
-         *     paragraphs in order; `previous_id` and `next_id` are the chapters at the positions around it
-         *     (any state), null at either end.
+         *     `markdown` is the stored chapter text, images inlined as data URIs; `previous_id` and `next_id`
+         *     are the chapters at the positions around it (any state), null at either end.
          */
         ChapterContent: {
             chapter: components["schemas"]["Chapter"];
@@ -371,8 +370,6 @@ export interface components {
             markdown: string;
             /** Next Id */
             next_id: string | null;
-            /** Paragraphs */
-            paragraphs: components["schemas"]["ChapterParagraph"][];
             /** Previous Id */
             previous_id: string | null;
         };
@@ -385,18 +382,6 @@ export interface components {
             items: components["schemas"]["Chapter"][];
             /** Total */
             total: number;
-        };
-        /**
-         * ChapterParagraph
-         * @description A paragraph (or list item) of a chapter: its id and the Markdown line it starts on (1-based).
-         *
-         *     The id stays with the paragraph when the chapter is downloaded again, also after small edits.
-         */
-        ChapterParagraph: {
-            /** Id */
-            id: string;
-            /** Line */
-            line: number;
         };
         /**
          * ChapterPatch

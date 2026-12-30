@@ -123,8 +123,7 @@ The reader remembers how far you got in each chapter and reopens it there.
 - The position is saved a moment after you stop scrolling, and when you leave the page or switch away from the
   browser.
 - It is stored as the paragraph at the top of the window, so it still fits after you change the text size or the
-  window width, and after the chapter is downloaded again. If that paragraph is gone, the reader uses how far down
-  the page you were instead.
+  window width. If the chapter no longer has that paragraph, the reader uses how far down the page you were instead.
 - When the text appears, the page jumps to the saved spot and **holds it for about three seconds** while images
   load and push the text down, until you scroll yourself.
 - A chapter you read to the end (97% or more) or left at the very top is forgotten and opens at the top again.

@@ -1,6 +1,6 @@
 /**
  * Places in a chapter named by paragraph: which one is at the top of the window, and where a named
- * one is now. The ids come from the server and stay with a paragraph across downloads.
+ * one is now. The ids are the ones `numberParagraphs` gives.
  */
 
 export const PARAGRAPH_ATTRIBUTE = 'data-paragraph-id';
@@ -11,7 +11,7 @@ export interface ParagraphAnchor {
   within: number;
 }
 
-const PARAGRAPH_ID = /^PG[a-z0-9]{12}$/;
+const PARAGRAPH_ID = /^CH[a-z0-9]{12}-[1-9]\d*$/;
 /** Scroll positions are whole pixels, so a paragraph may sit this far below the top (px). */
 const ROUNDING = 1;
 

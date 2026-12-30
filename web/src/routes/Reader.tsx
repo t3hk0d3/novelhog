@@ -358,9 +358,7 @@ export function Reader() {
   } else if (content.data === undefined) {
     body = <p className="text-base text-ink-muted">Loading content…</p>;
   } else {
-    body = (
-      <ChapterMarkdown markdown={content.data.markdown} paragraphs={content.data.paragraphs} />
-    );
+    body = <ChapterMarkdown markdown={content.data.markdown} chapterId={chapter.id} />;
   }
 
   return (

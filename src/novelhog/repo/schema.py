@@ -110,8 +110,6 @@ chapter_contents = Table(
     Column("chapter_id", Text, ForeignKey("chapters.id"), primary_key=True),
     Column("markdown", Text, nullable=False),
     Column("fetched_at", UTCDateTime, nullable=False),
-    # The ids of the paragraphs in order; NULL = stored before ids were kept, so derived on read.
-    Column("paragraph_ids", _JSON),
 )
 
 exports = Table(

@@ -2,8 +2,7 @@ import { isParagraphId, type ParagraphAnchor } from './paragraphAnchor';
 
 /**
  * Where the reader had got to in each chapter, kept in `localStorage` as the paragraph at the top
- * of the window (so it survives a change of text size or window width, and a new download) and as
- * a ratio of the page's scrollable distance, which says how much is read and stands in when the
+ * of the window (so it survives a change of text size or window width) and as a ratio of the page's scrollable distance, which says how much is read and stands in when the
  * paragraph is gone. Chapters read to the end or never scrolled are not kept; the oldest are
  * dropped past MAX_ENTRIES.
  */

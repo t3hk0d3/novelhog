@@ -21,17 +21,19 @@ describe('ChapterMarkdown', () => {
   });
 
   describe('paragraph ids', () => {
-    it('are on each paragraph and list item once, matched by line', () => {
-      const markdown = 'One\n\n- a\n- b\n    - c\n\nTwo\n\n1. x\n\n    y\n1. z';
-      const lines = [1, 3, 4, 5, 7, 9, 11, 12];
-      const paragraphs = lines.map((line) => ({ id: `PG${String(line)}`, line }));
-      const { container } = render(<ChapterMarkdown markdown={markdown} paragraphs={paragraphs} />);
+    const CHAPTER = 'CH000000000001';
+
+    // Saved places refer to these numbers: if this test fails, they would all move.
+    it('number paragraphs, images and list items down the text, each once', () => {
+      const markdown = `One\n\n![map](${PNG})\n\n- a\n- b\n    - c\n\nTwo\n\n1. x\n\n    y\n1. z`;
+      const { container } = render(<ChapterMarkdown markdown={markdown} chapterId={CHAPTER} />);
       const marked = [...container.querySelectorAll('[data-paragraph-id]')];
       expect(marked.map((e) => e.getAttribute('data-paragraph-id'))).toEqual(
-        paragraphs.map((p) => p.id),
+        marked.map((_, n) => `${CHAPTER}-${String(n + 1)}`),
       );
-      expect(marked.map((e) => e.textContent.trim()[0])).toEqual([
+      expect(marked.map((e) => e.textContent.trim().charAt(0))).toEqual([
         'O',
+        '',
         'a',
         'b',
         'c',
@@ -42,7 +44,15 @@ describe('ChapterMarkdown', () => {
       ]);
     });
 
-    it('are left out where none is given', () => {
+    it('stay the same when the text is rendered again', () => {
+      const { container, rerender } = render(
+        <ChapterMarkdown markdown="One" chapterId={CHAPTER} />,
+      );
+      rerender(<ChapterMarkdown markdown="One" chapterId={CHAPTER} />);
+      expect(container.querySelector('p')).toHaveAttribute('data-paragraph-id', `${CHAPTER}-1`);
+    });
+
+    it('are left out without a chapter id', () => {
       const { container } = render(<ChapterMarkdown markdown={'One\n\n- a'} />);
       expect(container.querySelector('[data-paragraph-id]')).toBeNull();
     });

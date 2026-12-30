@@ -26,20 +26,6 @@ class TestNewId__WithUnknownPrefix:
             ids.new_id("ZZ")
 
 
-class TestDerivedId__OnTheSameParts:
-    def test_derived_id__returns_one_valid_id(self) -> None:
-        value = ids.derived_id("PG", "a", "b")
-        assert value == ids.derived_id("PG", "a", "b")
-        assert ids.is_valid(value, "PG")
-
-    def test_derived_id__depends_on_where_the_parts_are_cut(self) -> None:
-        assert ids.derived_id("PG", "a", "b") != ids.derived_id("PG", "ab")
-
-    def test_derived_id__unknown_prefix_raises_value_error(self) -> None:
-        with pytest.raises(ValueError):
-            ids.derived_id("ZZ", "a")
-
-
 class TestIsValid__OnWellFormedId:
     def test_is_valid__returns_true(self) -> None:
         assert ids.is_valid("CHk3x9q2m7b4wz", "CH") is True

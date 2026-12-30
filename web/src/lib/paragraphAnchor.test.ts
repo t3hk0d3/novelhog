@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { anchorAtTop, offsetOfAnchor } from './paragraphAnchor';
 
-const id = (n: number) => `PG${String(n).padStart(12, '0')}`;
+const id = (n: number) => `CH000000000001-${String(n + 1)}`;
 
 /** Paragraphs 100 px tall, 20 px apart, the first 50 px down the page, scrolled to `scrollY`. */
 function page(count: number, scrollY: number) {

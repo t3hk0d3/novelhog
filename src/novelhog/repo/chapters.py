@@ -36,7 +36,6 @@ from novelhog.domain.chapters import (
     transition_allowed,
 )
 from novelhog.domain.errors import NotFound, ValidationFailed
-from novelhog.domain.paragraphs import Paragraph, locate
 from novelhog.domain.payloads import ChapterView
 from novelhog.domain.tasks import PRIORITY_RELEASE, PRIORITY_USER, TaskKind, TaskState
 from novelhog.domain.urls import normalize_url
@@ -395,7 +394,6 @@ class ChapterText:
 
     chapter: ChapterView
     markdown: str
-    paragraphs: list[Paragraph]
     fetched_at: datetime
     previous_id: str | None
     next_id: str | None
@@ -470,11 +468,9 @@ class Chapters:
             if row is None:
                 raise NotFound("chapter", chapter_id)
             stored = conn.execute(
-                select(
-                    chapter_contents.c.markdown,
-                    chapter_contents.c.paragraph_ids,
-                    chapter_contents.c.fetched_at,
-                ).where(chapter_contents.c.chapter_id == chapter_id)
+                select(chapter_contents.c.markdown, chapter_contents.c.fetched_at).where(
+                    chapter_contents.c.chapter_id == chapter_id
+                )
             ).first()
             if stored is None:
                 raise NotFound("chapter_content", chapter_id)
@@ -491,12 +487,7 @@ class Chapters:
                 .limit(1)
             ).scalar_one_or_none()
             return ChapterText(
-                chapter=_views(conn, [row])[0],
-                markdown=stored.markdown,
-                paragraphs=locate(chapter_id, stored.markdown, stored.paragraph_ids),
-                fetched_at=stored.fetched_at,
-                previous_id=previous_id,
-                next_id=next_id,
+                _views(conn, [row])[0], stored.markdown, stored.fetched_at, previous_id, next_id
             )
 
     def headings(self, chapter_ids: Sequence[str]) -> dict[str, tuple[int, str | None]]:

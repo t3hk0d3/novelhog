@@ -25,27 +25,13 @@ from novelhog.api.routes_events import stream
 from novelhog.domain.chapters import ChapterState
 from novelhog.domain.payloads import format_time
 from novelhog.repo import Repo, SchemaOutdated, db
-from novelhog.repo.schema import (
-    chapter_contents,
-    chapters,
-    event_clock,
-    events,
-    metadata,
-    novels,
-    tasks,
-)
+from novelhog.repo.schema import chapters, event_clock, events, metadata, novels, tasks
 from novelhog.repo.types import UTCDateTime
 from novelhog.scraper_adapter.adapter import TocResult
 from novelhog.storage import LocalStaticStorage
 from novelhog.worker.loop import Worker
 from tests.conftest import FakeClock
-from tests.integration.helpers import (
-    NOW,
-    chapter_row,
-    insert_host,
-    insert_novel_with_chapter,
-    novel_row,
-)
+from tests.integration.helpers import NOW, chapter_row, insert_host, novel_row
 from tests.integration.worker.conftest import FakeAdapter, FakeFetcher
 
 
@@ -112,8 +98,8 @@ class TestMigrate__FromAnotherWorkingDirectory:
 _REBUILD = """
     from alembic import op
 
-    revision = "0006"
-    down_revision = "0005"
+    revision = "0005"
+    down_revision = "0004"
     branch_labels = None
     depends_on = None
 
@@ -133,7 +119,7 @@ def _script_location(tmp_path: Path, extra: str = "") -> Path:
     location = tmp_path / "migrations"
     shutil.copytree(db.MIGRATIONS_DIR, location, ignore=shutil.ignore_patterns("__pycache__"))
     body = textwrap.dedent(_REBUILD).format(extra=extra or "pass")
-    (location / "versions" / "0006_rebuild_novels.py").write_text(body)
+    (location / "versions" / "0005_rebuild_novels.py").write_text(body)
     return location
 
 
@@ -159,7 +145,7 @@ class TestMigrate__WithABatchRebuildOnSqlite:
     ) -> None:
         head = db.migrate(sqlite_with_data, script_location=_script_location(tmp_path))
 
-        assert head == "0006"
+        assert head == "0005"
         with db.read(sqlite_with_data) as connection:
             assert len(connection.execute(select(chapters.c.id)).all()) == 2
             assert connection.exec_driver_sql("PRAGMA foreign_keys").scalar() == 1
@@ -173,7 +159,7 @@ class TestMigrate__WithABatchRebuildOnSqlite:
             db.migrate(sqlite_with_data, script_location=location)
 
         state = db.revisions(sqlite_with_data)
-        assert state.current == "0005"
+        assert state.current == "0004"
         with db.read(sqlite_with_data) as connection:
             assert len(connection.execute(select(novels.c.id)).all()) == 1
             assert connection.exec_driver_sql("PRAGMA foreign_keys").scalar() == 1
@@ -280,33 +266,6 @@ class TestMigration0004__TitleLocked:
 
         assert "title_locked" not in _columns(empty_engine, "novels")
         assert db.revisions(empty_engine).current == "0003"
-
-
-class TestMigration0005__ParagraphIds:
-    def test_upgrade__existing_content_has_no_stored_ids(self, empty_engine: Engine) -> None:
-        db.migrate(empty_engine)
-        _downgrade(empty_engine, "0004")
-        with db.write(empty_engine) as connection:
-            insert_novel_with_chapter(connection)
-            connection.execute(
-                insert(chapter_contents).values(
-                    chapter_id=chapter_row()["id"], markdown="One", fetched_at=NOW
-                )
-            )
-
-        db.migrate(empty_engine)
-
-        with db.read(empty_engine) as connection:
-            row = connection.execute(select(chapter_contents)).one()
-        assert (row.markdown, row.paragraph_ids) == ("One", None)
-
-    def test_downgrade__to_0004_drops_the_column(self, empty_engine: Engine) -> None:
-        db.migrate(empty_engine)
-
-        _downgrade(empty_engine, "0004")
-
-        assert "paragraph_ids" not in _columns(empty_engine, "chapter_contents")
-        assert db.revisions(empty_engine).current == "0004"
 
 
 _V1_NOVELS = sa.table(
@@ -1498,7 +1457,7 @@ class TestRequireCurrent:
         with db.write(empty_engine) as connection:
             connection.execute(text("UPDATE alembic_version SET version_num = '9999'"))
 
-        with pytest.raises(SchemaOutdated, match="at 9999, this build needs 0005"):
+        with pytest.raises(SchemaOutdated, match="at 9999, this build needs 0004"):
             db.require_current(empty_engine)
 
     def test_revisions__reports_an_older_database_against_a_newer_build(
@@ -1508,14 +1467,14 @@ class TestRequireCurrent:
 
         state = db.revisions(empty_engine, script_location=_script_location(tmp_path))
 
-        assert (state.current, state.head, state.is_current) == ("0005", "0006", False)
+        assert (state.current, state.head, state.is_current) == ("0004", "0005", False)
 
     def test_require_current__raises_on_an_older_database(
         self, empty_engine: Engine, tmp_path: Path
     ) -> None:
         db.migrate(empty_engine)
 
-        with pytest.raises(SchemaOutdated, match="at 0005, this build needs 0006"):
+        with pytest.raises(SchemaOutdated, match="at 0004, this build needs 0005"):
             db.require_current(empty_engine, script_location=_script_location(tmp_path))
 
 

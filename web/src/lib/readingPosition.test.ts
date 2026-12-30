@@ -88,7 +88,7 @@ describe('savePosition and savedRatio', () => {
   });
 
   it('remembers the paragraph too, when there is one', () => {
-    const anchor = { id: 'PGabcdefghij12', within: 0.25 };
+    const anchor = { id: 'CHabcdefghij12-7', within: 0.25 };
     savePosition('CH1', 0.4, 1000, anchor);
     savePosition('CH2', 0.4, 1000);
     expect(savedAnchor('CH1')).toEqual(anchor);
