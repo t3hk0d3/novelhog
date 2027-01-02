@@ -25,6 +25,11 @@ class TestNextInterval__OnNothingOrFailure:
         assert next_interval(20 * D, found_new=False, failed=False, min_s=MIN, max_s=MAX) == MAX
 
 
+class TestNextInterval__WithADoubledIntervalBelowTheMinimum:
+    def test_next_interval__returns_the_minimum(self) -> None:
+        assert next_interval(H, found_new=False, failed=False, min_s=MIN, max_s=MAX) == MIN
+
+
 class TestNextInterval__WalkingFromSixHours:
     def test_next_interval__yields_the_documented_sequence(self) -> None:
         seen: list[int] = []

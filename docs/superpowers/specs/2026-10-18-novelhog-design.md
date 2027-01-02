@@ -1032,6 +1032,8 @@ finish_sync(...):                                     # ONE fenced transaction; 
 - Initial import never sets `released_at`, never auto-queues, never notifies.
 - With `MIN = 6 h`, `MAX = 30 d` the interval walks 6 h → 12 h → 1 d → 2 d → 4 d
   → 8 d → 16 d → 30 d while nothing is found, and resets to 6 h on any release.
+- The doubled interval never falls below `MIN`, so a raised minimum reaches a quiet
+  novel at its next sync (`2027-01-02-settings-page-design.md`, section 5).
 - A failed sync (site error) backs off the same way, so a dead site settles at
   monthly; a manual sync forces an immediate retry. Infrastructure errors never
   change the interval.
