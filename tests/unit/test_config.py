@@ -143,3 +143,24 @@ class TestLoad__WithTheRemovedBatchSize:
     def test_load__ignores_nothing_when_it_is_unset_or_empty(self) -> None:
         assert config.load({}).ignored == ()
         assert config.load({"NOVELHOG_BATCH_SIZE": ""}).ignored == ()
+
+
+class TestLoad__WithSomeVariablesSet:
+    def test_load__env_keys_holds_exactly_the_non_empty_ones(self) -> None:
+        s = config.load(
+            {
+                "NOVELHOG_REQUEST_DELAY": "1",
+                "NOVELHOG_PUBLIC_URL": "https://n.example",
+                "NOVELHOG_VAPID_SUBJECT": "",
+                "OTHER": "x",
+            }
+        )
+        assert s.env_keys == {"request_delay", "public_url"}
+
+    def test_load__env_keys_leaves_out_a_removed_variable(self) -> None:
+        assert config.load({"NOVELHOG_BATCH_SIZE": "10"}).env_keys == frozenset()
+
+
+class TestLoad__WithNoVariablesSet:
+    def test_load__env_keys_is_empty(self) -> None:
+        assert config.load({}).env_keys == frozenset()
