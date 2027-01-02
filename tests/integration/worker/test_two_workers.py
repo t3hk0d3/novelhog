@@ -262,17 +262,20 @@ class TestTwoWorkers__WhenTheHostThrottles:
         ]
         assert workers[0].step() == "task"  # the first import
         repo.chapters.patch(novel_id, ChapterState.PENDING, list(range(1, CHAPTERS + 1)))
-        start = clock()
-        paused_until = start + timedelta(seconds=60)
+        paused_until = clock() + timedelta(seconds=60)
+        # Worker A is throttled before worker B runs: with no request delay, B could otherwise
+        # fetch chapters, correctly, before A's pause is stored.
+        assert workers[0].step() == "task"
+        assert len(adapter.attempts) == 1
+        assert reach_after(repo) == paused_until
         resumed = threading.Event()
 
         def done() -> bool:
             if not resumed.is_set():
                 pending = [t for t in tasks_of_novel(repo) if t.state is TaskState.QUEUED]
                 if len(pending) == CHAPTERS and all(t.run_after == paused_until for t in pending):
-                    attempts = len(adapter.attempts)
                     time.sleep(0.2)  # both workers keep going; none may contact the host
-                    assert len(adapter.attempts) == attempts
+                    assert len(adapter.attempts) == 1  # only the throttled one
                     clock.advance(seconds=61)
                     resumed.set()
                 return False
@@ -281,7 +284,6 @@ class TestTwoWorkers__WhenTheHostThrottles:
         run_both(workers, done)
 
         assert resumed.is_set()
-        assert reach_after(repo) is not None
         assert sorted(adapter.fetched) == sorted(adapter.urls)  # each chapter once
         assert len(adapter.attempts) == CHAPTERS + 1  # plus the one that was throttled
         assert all(when >= paused_until for _, when in adapter.attempts[1:])
