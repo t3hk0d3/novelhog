@@ -20,7 +20,8 @@ class SettingsSource:
     def __init__(self, environment: Settings, store: SettingsStore | None = None) -> None:
         self._environment = environment
         self._store = store
-        self._base = {spec.key: getattr(environment, spec.key) for spec in SHOWN}
+        # What applies without stored values: the environment's, or the defaults.
+        self.base = {spec.key: getattr(environment, spec.key) for spec in SHOWN}
         self._lock = threading.Lock()
         self._snapshot = (environment, self._resolve({}))
 
@@ -54,4 +55,4 @@ class SettingsSource:
         return settings
 
     def _resolve(self, stored: dict[str, object]) -> Resolved:
-        return resolve(self._base, self._environment.env_keys, stored)
+        return resolve(self.base, self._environment.env_keys, stored)

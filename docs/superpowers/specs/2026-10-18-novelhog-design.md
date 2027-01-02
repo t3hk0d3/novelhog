@@ -561,6 +561,8 @@ on the wire are RFC 3339 UTC with milliseconds and a `Z` suffix
 
 ```
 GET    /api/v1/settings
+GET    /api/v1/config
+PATCH  /api/v1/config
 GET    /api/v1/hosts
 GET    /api/v1/novels
 POST   /api/v1/novels
@@ -837,7 +839,15 @@ refresh_max_interval   int              seconds
 
 The UI loads it once, hides the notifications bell when
 `notifications.channels.webpush.enabled` is false, and uses `vapid_public_key`
-for `PushManager.subscribe`. The key is read from the `settings` table.
+for `PushManager.subscribe`. The key is read from the `settings` table. The
+intervals and the push contact are the effective values: environment, then the
+value saved on the settings page, then the default.
+
+`GET /api/v1/config` and `PATCH /api/v1/config` are the settings page's: they list
+the settings it shows, with value, default and source, and store new ones. The
+shapes, ranges and errors (`422 setting_not_editable`, `422 invalid_setting`,
+`409 setting_locked`) are in section 6 of the
+[settings page design](2027-01-02-settings-page-design.md).
 
 **Subscription** (any channel):
 `{id: "SB…", channel: string, label: string | null, created_at: string}`; the

@@ -15,6 +15,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from novelhog import log, vapid
 from novelhog.api import (
     routes_chapters,
+    routes_config,
     routes_events,
     routes_exports,
     routes_novels,
@@ -32,6 +33,7 @@ from novelhog.domain.errors import (
     ValidationFailed,
 )
 from novelhog.repo import Busy, Repo
+from novelhog.settings_source import SettingsSource
 
 API_PREFIX = "/api/v1"
 
@@ -148,6 +150,10 @@ def create_app(
             refresh_max_interval=settings.refresh_max_interval,
         )
 
+    source = SettingsSource(settings, None if repo is None else repo.settings)
+    if repo is not None:
+        repo.use_refresh_bounds(source.refresh_bounds)
+
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         app.state.stopping.clear()  # the same app may be started again
@@ -155,7 +161,7 @@ def create_app(
             if repo is not None:
                 if check_schema:
                     repo.require_current()
-                if settings.webpush_enabled:
+                if source.reload().webpush_enabled:
                     vapid.ensure_keys(repo)
             yield
         finally:
@@ -170,7 +176,7 @@ def create_app(
         docs_url=None,
         redoc_url=None,
     )
-    app.state.settings = settings
+    app.state.source = source
     app.state.repo = repo
     app.state.stopping = threading.Event()
     app.state.sse_poll_s = sse_poll_s
@@ -181,6 +187,7 @@ def create_app(
     _register_error_handlers(app)
     _document_validation_errors(app)
     app.include_router(routes_settings.router, prefix=API_PREFIX)
+    app.include_router(routes_config.router, prefix=API_PREFIX)
     app.include_router(routes_novels.router, prefix=API_PREFIX)
     app.include_router(routes_chapters.router, prefix=API_PREFIX)
     app.include_router(routes_exports.router, prefix=API_PREFIX)

@@ -4,7 +4,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Response
 
-from novelhog.api.deps import get_repo, path_id
+from novelhog.api.deps import get_repo, get_settings, path_id
 from novelhog.api.schemas import ErrorBody, Host, Novel, NovelCreate, NovelPatch
 from novelhog.domain.payloads import NovelView, format_time
 from novelhog.repo import Repo
@@ -46,6 +46,7 @@ def list_novels(repo: RepoDep) -> list[Novel]:
     response_model=Novel,
     status_code=201,
     responses={409: {"model": ErrorBody}, 422: {"model": ErrorBody}, 503: {"model": ErrorBody}},
+    dependencies=[Depends(get_settings)],  # the insert uses the current refresh bounds
 )
 def create_novel(body: NovelCreate, repo: RepoDep) -> Novel:
     """Create a novel from a TOC URL; the worker imports it later."""

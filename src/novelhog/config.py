@@ -57,6 +57,11 @@ class Settings:
         return self.public_url is not None and self.vapid_subject is not None
 
 
+def variable(key: str) -> str:
+    """Return the full name of the environment variable that sets the field `key`."""
+    return _PREFIX + key.upper()
+
+
 def _get(env: Mapping[str, str], name: str) -> str | None:
     """Return the variable's value, treating an empty value as unset."""
     return env.get(_PREFIX + name) or None

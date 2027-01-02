@@ -5,11 +5,12 @@ OpenAPI document holds exactly one schema per name (request models are named `..
 `...Patch`).
 """
 
-from typing import Literal
+from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from novelhog.domain import webpush
+from novelhog.domain.app_settings import Source
 from novelhog.domain.chapters import ChapterState
 from novelhog.domain.exports import ExportState
 from novelhog.domain.tasks import TaskKind, TaskState
@@ -55,6 +56,39 @@ class SettingsOut(BaseModel):
     static_base_url: str
     refresh_min_interval: int
     refresh_max_interval: int
+
+
+type ConfigValue = int | float | bool | str | list[str] | None
+
+
+class ConfigItem(BaseModel):
+    """One setting of the settings page; `min` and `max` are null where they do not apply.
+
+    `editable` tells whether the page may ever change it; with `source` `env` it is locked.
+    """
+
+    key: str
+    variable: str
+    value: ConfigValue
+    default: ConfigValue
+    source: Source
+    editable: bool
+    min: float | None
+    max: float | None
+
+
+class ConfigOut(BaseModel):
+    """`GET /api/v1/config`: the settings in the order the page shows them."""
+
+    items: list[ConfigItem]
+
+
+class ConfigPatch(BaseModel):
+    """`PATCH /api/v1/config`: new values by key; null returns to the default."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    values: dict[str, Any] = Field(min_length=1)
 
 
 class Host(BaseModel):
