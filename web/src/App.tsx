@@ -12,6 +12,7 @@ import { usePush } from './hooks/usePush';
 import { Library } from './routes/Library';
 import { Novel } from './routes/Novel';
 import { Reader } from './routes/Reader';
+import { Settings } from './routes/Settings';
 
 const defaultQueryClient = new QueryClient();
 
@@ -56,6 +57,7 @@ function Shell() {
           <Route path="/" element={<Library onAddNovel={openAdd} />} />
           <Route path="/novels/:id" element={<Novel />} />
           <Route path="/novels/:id/chapters/:chapterId" element={<Reader />} />
+          <Route path="/settings" element={<Settings />} />
         </Routes>
       </main>
       {adding && (

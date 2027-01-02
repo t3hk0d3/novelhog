@@ -186,6 +186,7 @@ This runs the full suite in order and fails fast:
   - `['chapter-content', novelId, chapterId, updatedAt]` (includes `updatedAt` so re-downloads trigger refetch)
   - `['exports', novelId]`
   - `['settings']`
+  - `['config']` (the settings page; saving also invalidates `['settings']`)
   - `['live-probe']`
 
 ### Git & Commit Guidelines

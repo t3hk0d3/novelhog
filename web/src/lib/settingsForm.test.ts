@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { makeConfig } from '../test/fixtures';
-import { readEdits, toText } from './settingsForm';
+import { rangeProblem, readEdits, toText } from './settingsForm';
 
 const NOTHING = { values: {}, problems: {} };
 
@@ -93,5 +93,22 @@ describe('readEdits', () => {
       values: {},
       problems: { request_delay: 'Enter a number' },
     });
+  });
+});
+
+describe('rangeProblem', () => {
+  const problem = (key: string, value: number | string | null) =>
+    rangeProblem(makeConfig(), key, value);
+
+  it('gives the accepted range in the unit of the field', () => {
+    expect(problem('refresh_min_interval', 1)).toBe('Must be between 0.25 and 8760 hours');
+    expect(problem('max_image_bytes', 104857600)).toBe('Must be between 0.001 and 50 MB');
+    expect(problem('max_toc_pages', 0)).toBe('Must be between 1 and 100000');
+  });
+
+  it('is null for a value inside the range, a reset and a setting without one', () => {
+    expect(problem('refresh_min_interval', 900)).toBeNull();
+    expect(problem('refresh_min_interval', null)).toBeNull();
+    expect(problem('vapid_subject', 'nobody')).toBeNull();
   });
 });

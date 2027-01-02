@@ -1886,6 +1886,10 @@ manifest makes the app installable.
   - A small inline script in `index.html` applies the stored theme before first
     paint, so a reload never flashes the wrong theme.
   - All colours are design tokens defined for both themes.
+- **Settings (`/settings`)**: opened by a gear icon link (`aria-label` "Settings") left
+  of the theme switcher. Shows the settings of `GET /config` in groups, each with where
+  its value comes from, and saves changes with one `PATCH /config`. Layout and behaviour
+  are in section 7 of the [settings page design](2027-01-02-settings-page-design.md).
 - Visual design is done during implementation with the `frontend-design` skill.
 
 ### Sketches

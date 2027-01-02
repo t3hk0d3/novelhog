@@ -5,6 +5,8 @@ export interface SettingsField {
   key: string;
   label: string;
   unit?: string;
+  /** What a special value means. */
+  hint?: string;
   factor?: number;
 }
 
@@ -43,7 +45,7 @@ export const GROUPS: SettingsGroup[] = [
     fields: [
       { key: 'max_image_bytes', label: 'Largest download', unit: 'MB', factor: 1048576 },
       { key: 'max_image_pixels', label: 'Largest image', unit: 'megapixels', factor: 1000000 },
-      { key: 'image_max_dimension', label: 'Shrink to', unit: 'px (0 = off)' },
+      { key: 'image_max_dimension', label: 'Shrink to', unit: 'px', hint: '0 = off' },
     ],
   },
   { title: 'Notifications', fields: [{ key: 'vapid_subject', label: 'Push contact' }] },
@@ -57,9 +59,7 @@ export const GROUPS: SettingsGroup[] = [
   },
 ];
 
-const FACTORS = new Map(
-  GROUPS.flatMap((group) => group.fields).map((field) => [field.key, field.factor ?? 1]),
-);
+const FIELDS = new Map(GROUPS.flatMap((group) => group.fields).map((field) => [field.key, field]));
 /** The only number that may have decimals in its base unit. */
 const FRACTIONAL = 'request_delay';
 
@@ -67,7 +67,7 @@ const FRACTIONAL = 'request_delay';
 export type Edit = { text: string } | { reset: true };
 export type Edits = Partial<Record<string, Edit>>;
 
-const factorOf = (key: string): number => FACTORS.get(key) ?? 1;
+const factorOf = (key: string): number => FIELDS.get(key)?.factor ?? 1;
 
 /** A setting's value in its friendly unit, with at most four decimals; '' when unset. */
 export function toText(key: string, value: ConfigItem['value']): string {
@@ -113,4 +113,22 @@ export function readEdits(
     if (value !== item.value) values[key] = value;
   }
   return { values, problems };
+}
+
+/**
+ * Why the server refused `value`, if it is outside the range the server gave for the setting. The
+ * server's own message has the range in base units; this one has it in the unit of the field.
+ */
+export function rangeProblem(
+  config: Config,
+  key: string,
+  value: ConfigValues[string] | undefined,
+): string | null {
+  const item = config.items.find((candidate) => candidate.key === key);
+  if (typeof value !== 'number' || item === undefined) return null;
+  const { min, max } = item;
+  if (min === null || max === null || (min <= value && value <= max)) return null;
+  const unit = FIELDS.get(key)?.unit;
+  const range = `Must be between ${toText(key, min)} and ${toText(key, max)}`;
+  return unit === undefined ? range : `${range} ${unit}`;
 }
