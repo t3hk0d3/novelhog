@@ -5,6 +5,7 @@ import json
 import shutil
 import socket
 from collections.abc import Callable, Iterator
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from email.utils import format_datetime
 from pathlib import Path
@@ -300,6 +301,20 @@ class TestScraperAdapter__SyncToc__OnMorePagesThanBudget:
         settings = make_settings(tmp_path, flaresolverr.url, NOVELHOG_MAX_TOC_PAGES="1")
         with pytest.raises(TocLoopError):
             ScraperAdapter(settings).sync_toc("NV000000000001", HN_HOST, HN_TOC)
+
+
+class TestScraperAdapter__SyncToc__AfterThePageBudgetWasLowered:
+    def test_sync_toc__stops_at_the_new_budget(
+        self, tmp_path: Path, flaresolverr: FakeFlareSolverr
+    ) -> None:
+        flaresolverr.pages.update(hostednovel_pages())
+        settings = make_settings(tmp_path, flaresolverr.url)
+        current = [settings]
+        adapter = ScraperAdapter(settings, current=lambda: current[0])
+        assert adapter.sync_toc("NV000000000001", HN_HOST, HN_TOC).urls
+        current[0] = replace(settings, max_toc_pages=1)
+        with pytest.raises(TocLoopError):
+            adapter.sync_toc("NV000000000001", HN_HOST, HN_TOC)
 
 
 class TestScraperAdapter__SyncToc__OnUnreachableFlaresolverr:

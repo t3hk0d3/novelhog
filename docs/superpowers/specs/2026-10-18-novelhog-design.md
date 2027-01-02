@@ -1377,8 +1377,8 @@ Package `novelhog`, under `src/novelhog/`.
   the download.
 - **Pixel cap:** an image whose header declares more than
   `NOVELHOG_MAX_IMAGE_PIXELS` (default 40 000 000) pixels is rejected before it
-  is decoded (decompression-bomb guard); Pillow's own limit is set to the same
-  value.
+  is decoded (decompression-bomb guard). Pillow's own limit is the larger of that
+  value and 200 000 000, so images stored under a higher cap still open for exports.
 - **Originals are kept**: images are stored in the format they were served in; no
   format conversion at ingest.
 - **Oversized images are downscaled** at ingest, in their original format, when

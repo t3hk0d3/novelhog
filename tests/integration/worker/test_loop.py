@@ -7,14 +7,16 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from sqlalchemy import text
+from structlog.testing import capture_logs
 
-from novelhog import log
+from novelhog import config, log
 from novelhog.config import Settings
 from novelhog.notifications import dispatcher
 from novelhog.notifications.channels import Delivered
 from novelhog.repo import Repo, SchemaOutdated, db
 from novelhog.repo import events as event_log
-from novelhog.scraper_adapter.errors import InfrastructureError
+from novelhog.scraper_adapter.errors import InfrastructureError, SiteError
 from novelhog.storage import LocalStaticStorage
 from novelhog.worker import runtime
 from novelhog.worker.loop import DISPATCH_BUDGET_S, Worker
@@ -473,3 +475,142 @@ class TestStep__Notifications__WhenTheNotifierIsBehind:
 
         assert reports.calls == 3
         assert stop.waits == [IDLE]
+
+
+@pytest.fixture
+def live(tmp_path: Path) -> Settings:
+    """Settings whose environment leaves every editable setting to the database."""
+    return config.load(
+        {
+            "NOVELHOG_DATA_DIR": str(tmp_path),
+            "NOVELHOG_WORKER_ID": "worker-a",
+            "NOVELHOG_IDLE_SLEEP": str(IDLE),
+        }
+    )
+
+
+def _pages(repo: Repo, novel_id: str, adapter: FakeAdapter, count: int) -> None:
+    """Queue `count` downloads the novel's table of contents also lists."""
+    for at in range(1, count + 1):
+        add_chapter(repo, novel_id, at)
+    adapter.toc_urls = [f"{URL}/{at}" for at in range(1, count + 1)]
+
+
+class TestStep__AfterASettingWasStored:
+    def test_step__the_next_task_waits_the_new_delay(
+        self, repo: Repo, novel_id: str, adapter: FakeAdapter, fetcher: FakeFetcher,
+        live: Settings, tmp_path: Path, clock: FakeClock,
+    ) -> None:  # fmt: skip
+        _pages(repo, novel_id, adapter, 2)
+        stop = RecordingStop(clock=clock)
+        worker = make_worker(repo, adapter, fetcher, live, tmp_path, stop)
+        worker.step()  # the refresh books the host for the default second
+        repo.settings.update_overrides({"request_delay": 7.0})
+        worker.step()
+        worker.step()
+        assert stop.waits == [1.0, 7.0]
+
+    @pytest.mark.parametrize("error", [None, SiteError("gone")])
+    def test_step__a_refresh_uses_the_new_bounds(
+        self, repo: Repo, novel_id: str, adapter: FakeAdapter, fetcher: FakeFetcher,
+        live: Settings, tmp_path: Path, error: Exception | None,
+    ) -> None:  # fmt: skip
+        adapter.toc_error = error
+        worker = make_worker(repo, adapter, fetcher, live, tmp_path, RecordingStop())
+        repo.settings.update_overrides({"refresh_min_interval": 90000})
+        assert worker.step() == "task"
+        assert repo.novels.get(novel_id).refresh_interval == 90000
+
+    def test_step__the_repo_uses_the_new_bounds(
+        self, repo: Repo, novel_id: str, adapter: FakeAdapter, fetcher: FakeFetcher,
+        live: Settings, tmp_path: Path,
+    ) -> None:  # fmt: skip
+        worker = make_worker(repo, adapter, fetcher, live, tmp_path, RecordingStop())
+        repo.settings.update_overrides({"refresh_min_interval": 90000})
+        worker.step()
+        assert repo.novels.create(f"{URL}-2", followed=True).refresh_interval == 90000
+
+
+class TestStep__WhenASettingIsStoredWhileATaskRuns:
+    def test_step__that_task_keeps_its_values_and_the_next_uses_the_new_ones(
+        self, repo: Repo, novel_id: str, adapter: FakeAdapter, fetcher: FakeFetcher,
+        live: Settings, tmp_path: Path, clock: FakeClock,
+    ) -> None:  # fmt: skip
+        _pages(repo, novel_id, adapter, 3)
+        stop = RecordingStop(clock=clock)
+        worker = make_worker(repo, adapter, fetcher, live, tmp_path, stop)
+        adapter.hook = lambda _url: repo.settings.update_overrides({"request_delay": 7.0})
+        for _ in range(4):
+            worker.step()
+        # The first download stored the delay, yet it still books the host for one second.
+        assert stop.waits == [1.0, 1.0, 7.0]
+
+
+class TestStep__WithAStoredSettingItCannotUse:
+    @pytest.mark.parametrize(
+        ("key", "value"), [("request_delay", -1), ("request_delay", "soon"), ("from_the_future", 1)]
+    )
+    def test_step__logs_setting_ignored_once_and_still_works(
+        self, repo: Repo, novel_id: str, adapter: FakeAdapter, fetcher: FakeFetcher,
+        live: Settings, tmp_path: Path, key: str, value: object,
+    ) -> None:  # fmt: skip
+        repo.settings.update_overrides({key: value})
+        worker = make_worker(repo, adapter, fetcher, live, tmp_path, RecordingStop())
+        with capture_logs() as logs:
+            assert worker.step() == "task"
+            worker.step()
+            worker.step()
+        assert [line["key"] for line in logs if line["event"] == "setting_ignored"] == [key]
+
+
+class TestRun__WithASettingStoredBeforeStartup:
+    def test_run__the_first_task_uses_it(
+        self, repo: Repo, novel_id: str, adapter: FakeAdapter, fetcher: FakeFetcher,
+        live: Settings, tmp_path: Path, clock: FakeClock,
+    ) -> None:  # fmt: skip
+        _pages(repo, novel_id, adapter, 1)
+        repo.settings.update_overrides({"request_delay": 7.0})
+        stop = RecordingStop(stop_after_waits=2, clock=clock)
+        make_worker(repo, adapter, fetcher, live, tmp_path, stop).run()
+        assert stop.waits == [7.0, IDLE]
+
+
+class TestRun__WhenTheSettingsCannotBeRead:
+    def test_run__backs_off_and_a_later_step_uses_the_stored_value(
+        self, empty_database_url: str, fetcher: FakeFetcher, live: Settings, tmp_path: Path,
+        clock: FakeClock,
+    ) -> None:  # fmt: skip
+        own = Repo(empty_database_url, clock=clock)
+
+        def rename(old: str, new: str) -> None:
+            with own.engine.begin() as conn:
+                conn.execute(text(f"ALTER TABLE {old} RENAME TO {new}"))
+
+        class Adapter(FakeAdapter):
+            """Takes the table away once the worker has started up."""
+
+            def supported_hosts(self) -> list[str]:
+                rename("settings", "settings_away")
+                return super().supported_hosts()
+
+        class Stop(RecordingStop):
+            """Brings the table back during the first wait."""
+
+            def wait(self, timeout: float | None = None) -> bool:
+                if not self.waits:
+                    rename("settings_away", "settings")
+                return super().wait(timeout)
+
+        try:
+            own.migrate()
+            own.hosts.publish([HOST])
+            adapter = Adapter()
+            _pages(own, own.novels.create(URL, followed=True).id, adapter, 1)
+            own.settings.update_overrides({"request_delay": 7.0})
+            stop = Stop(stop_after_waits=3, clock=clock)
+            with capture_logs() as logs:
+                make_worker(own, adapter, fetcher, live, tmp_path, stop).run()
+            assert [line["event"] for line in logs].count("worker_step_failed") == 1
+            assert stop.waits == [5.0, 7.0, IDLE]
+        finally:
+            own.engine.dispose()

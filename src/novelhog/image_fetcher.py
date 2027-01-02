@@ -8,7 +8,9 @@ it; one the site challenges anyway is forgotten.
 
 import io
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
+from typing import NamedTuple
 
 import requests
 from urllib3.exceptions import HTTPError
@@ -44,6 +46,14 @@ def _is_challenge(response: requests.Response) -> bool:
     )
 
 
+class ImageLimits(NamedTuple):
+    """The caps of one download; a `max_dimension` of 0 never shrinks."""
+
+    max_bytes: int
+    max_pixels: int
+    max_dimension: int
+
+
 class ImageFetcher:
     """Downloads one image through a guarded session, enforcing size and pixel caps."""
 
@@ -51,23 +61,20 @@ class ImageFetcher:
         self,
         session: requests.Session,
         *,
-        max_bytes: int,
-        max_pixels: int,
-        max_dimension: int,
+        limits: Callable[[], ImageLimits],
         deadline: float = DOWNLOAD_DEADLINE,
         flaresolverr: FlareSolverr | None = None,
     ) -> None:
         self._session = session
-        self._max_bytes = max_bytes
-        self._max_pixels = max_pixels
-        self._max_dimension = max_dimension
+        self._limits = limits
         self._deadline = deadline
         self._flaresolverr = flaresolverr
 
     def fetch(self, url: str) -> FetchedImage | None:
         """Return the image, or None when it is unavailable, refused, oversized or not allowed."""
+        limits = self._limits()  # once, so a change cannot split one fetch
         try:
-            data = self._download(url)
+            data = self._download(url, limits.max_bytes)
         except requests.RequestException, HTTPError, Refused, OSError:
             return None
         if data is None:
@@ -76,16 +83,16 @@ class ImageFetcher:
             mime = images.sniff(data)
             if mime is None:
                 return None
-            images.check_pixels(data, self._max_pixels)
-            return FetchedImage(images.downscale(data, mime, self._max_dimension), mime)
+            images.check_pixels(data, limits.max_pixels)
+            return FetchedImage(images.downscale(data, mime, limits.max_dimension), mime)
         except Exception:  # noqa: BLE001 - Pillow raises many types on corrupt input
             return None
 
-    def _download(self, url: str) -> bytes | None:
+    def _download(self, url: str, max_bytes: int) -> bytes | None:
         """Download directly; on a Cloudflare challenge solve it and try once more."""
         solver = self._flaresolverr
         clearance = None if solver is None else solver.clearances.for_url(url)
-        result = self._attempt(url, clearance)
+        result = self._attempt(url, clearance, max_bytes)
         if not isinstance(result, _Challenged):
             return result
         if solver is None:
@@ -95,7 +102,7 @@ class ImageFetcher:
         clearance = self._solve(solver, result.url)
         if clearance is None:
             return None
-        result = self._attempt(url, clearance)
+        result = self._attempt(url, clearance, max_bytes)
         if isinstance(result, _Challenged):
             solver.clearances.forget(clearance)
             log.get().warning("image_clearance_refused", domain=clearance.domain, url=url)
@@ -114,9 +121,11 @@ class ImageFetcher:
             log.get().warning("image_clearance_failed", url=url, error="no cf_clearance cookie")
         return clearance
 
-    def _attempt(self, url: str, clearance: Clearance | None) -> bytes | _Challenged | None:
+    def _attempt(
+        self, url: str, clearance: Clearance | None, max_bytes: int
+    ) -> bytes | _Challenged | None:
         """One direct download, sending `clearance` when given; the deadline is per attempt."""
-        limit = self._max_bytes + 1
+        limit = max_bytes + 1
         expires = time.monotonic() + self._deadline
         user_agent = USER_AGENT if clearance is None else clearance.user_agent
         cookies = None if clearance is None else clearance.jar()

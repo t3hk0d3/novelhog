@@ -14,9 +14,13 @@ import urllib.request
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
+from typing import Any
 
 import pytest
 from sqlalchemy import create_engine, text
+
+from novelhog import cli, config
+from novelhog.repo import Repo
 
 TIMEOUT_S = 60
 
@@ -251,3 +255,40 @@ def _alive(pid: int) -> bool:
     except ProcessLookupError:
         return False
     return True
+
+
+class TestWorker__Components:
+    def test_worker__every_component_follows_the_same_stored_settings(
+        self, repo: Repo, migrated_database: str, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        seen: dict[str, Any] = {}
+
+        class FakeWorker:
+            """Saves settings, as the page would, then asks every component what it uses."""
+
+            def __init__(  # noqa: PLR0913
+                self, repo: Repo, adapter: Any, fetcher: Any, storage: Any, channels: Any,
+                settings: Any, *, source: Any,
+            ) -> None:  # fmt: skip
+                self.parts = (adapter, fetcher, channels, source)
+
+            def run(self) -> None:
+                adapter, fetcher, channels, source = self.parts
+                repo.settings.update_overrides(
+                    {
+                        "max_toc_pages": 7,
+                        "max_image_bytes": 2048,
+                        "max_image_pixels": 20000,
+                        "image_max_dimension": 300,
+                    }
+                )
+                source.reload()
+                seen["pages"] = adapter._current().max_toc_pages
+                seen["limits"] = tuple(fetcher._limits())
+                seen["source"] = channels.__self__._source is source
+
+        monkeypatch.setattr(cli, "Worker", FakeWorker)
+        monkeypatch.setattr(signal, "signal", lambda *_: None)
+
+        assert cli._worker(config.load({"NOVELHOG_DATABASE_URL": migrated_database})) == 0  # noqa: SLF001
+        assert seen == {"pages": 7, "limits": (2048, 20000, 300), "source": True}

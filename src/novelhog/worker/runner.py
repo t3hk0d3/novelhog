@@ -30,6 +30,7 @@ from typing import Any
 from structlog.typing import FilteringBoundLogger
 
 from novelhog import log
+from novelhog.config import Settings
 from novelhog.domain.hosts import HOST_WAIT_WINDOW
 from novelhog.domain.tasks import (
     Done,
@@ -117,6 +118,10 @@ class Runner:
         self._ctx = ctx
         self._worker_id = ctx.settings.worker_id
         self._ttl = ctx.settings.claim_ttl
+
+    def use_settings(self, settings: Settings) -> None:
+        """Run the next tasks with `settings`; the worker id and claim TTL stay as they were."""
+        self._ctx = replace(self._ctx, settings=settings)
 
     def recover(self) -> TaskRecoveryReport:
         """Recover tasks whose claim lapsed and log `task_recovered` for each running one."""

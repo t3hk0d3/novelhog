@@ -17,6 +17,9 @@ warnings.filterwarnings("ignore", category=Image.DecompressionBombWarning)
 warnings.filterwarnings("ignore", category=UserWarning, module=r"PIL\.TiffImagePlugin")
 
 
+PILLOW_PIXEL_LIMIT = 200_000_000  # the highest `max_image_pixels` the settings page accepts
+
+
 def configure_pixel_limit(max_pixels: int) -> None:
     """Set Pillow's decompression-bomb limit to ``max_pixels`` (idempotent; call at startup)."""
     Image.MAX_IMAGE_PIXELS = max_pixels

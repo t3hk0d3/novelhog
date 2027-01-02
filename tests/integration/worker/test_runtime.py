@@ -3,7 +3,11 @@
 import threading
 import time
 
-from novelhog.worker.runtime import Backoff, Heartbeat
+import pytest
+from PIL import Image
+
+from novelhog import config
+from novelhog.worker.runtime import Backoff, Heartbeat, configure_runtime
 
 TICK = 0.01
 
@@ -83,3 +87,12 @@ class TestBackoff:
 
     def test_backoff__cap_below_five_limits_the_first_delay(self) -> None:
         assert Backoff(3).next() == 3
+
+
+class TestConfigureRuntime:
+    @pytest.mark.parametrize(("setting", "limit"), [(10_000, 200_000_000), (3 * 10**8, 3 * 10**8)])
+    def test_configure_runtime__only_ever_raises_pillows_limit(
+        self, setting: int, limit: int
+    ) -> None:
+        configure_runtime(config.load({"NOVELHOG_MAX_IMAGE_PIXELS": str(setting)}))
+        assert Image.MAX_IMAGE_PIXELS == limit
