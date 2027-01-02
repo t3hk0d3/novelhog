@@ -9,8 +9,10 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
+from novelhog import config
 from novelhog.exporter.base import BookChapter, BookInput
 from novelhog.exporter.epub import EpubExporter
+from novelhog.worker.runtime import configure_runtime
 
 NS = {
     "c": "urn:oasis:names:tc:opendocument:xmlns:container",
@@ -218,3 +220,11 @@ class TestEpubExporter__WithNoChapters:
     def test_build__raises_value_error(self, tmp_path: Path) -> None:
         with pytest.raises(ValueError, match="chapters"):
             EpubExporter().build(_book([]), tmp_path / "x.epub")
+
+
+class TestEpubExporter__WithAStoredImageOverALoweredPixelLimit:
+    def test_build__keeps_the_image(self, tmp_path: Path) -> None:
+        # 16 pixels: more than twice the limit, where Pillow would refuse to open it.
+        configure_runtime(config.load({"NOVELHOG_MAX_IMAGE_PIXELS": "5"}))
+        z = _build(tmp_path, _book([BookChapter(1, "One", _data_md(_img("PNG"), "image/png"))]))
+        assert [n for n in z.namelist() if n.endswith(".png")]

@@ -46,3 +46,10 @@ class TestGetSettings:
         assert body["static_base_url"] == settings.static_base_url
         assert body["refresh_min_interval"] == settings.refresh_min_interval
         assert body["refresh_max_interval"] == settings.refresh_max_interval
+
+
+class TestGetSettings__WithStoredRefreshBounds:
+    def test_get_settings__returns_them(self, client: TestClient, repo: Repo) -> None:
+        repo.settings.update_overrides({"refresh_min_interval": 7200, "refresh_max_interval": 9000})
+        body = client.get("/api/v1/settings").json()
+        assert (body["refresh_min_interval"], body["refresh_max_interval"]) == (7200, 9000)

@@ -10,6 +10,7 @@ from novelhog import ids
 from novelhog.config import Settings
 from novelhog.domain.errors import NotFound
 from novelhog.repo import Repo
+from novelhog.settings_source import SettingsSource
 
 
 def get_repo(request: Request) -> Repo:
@@ -21,9 +22,14 @@ def get_repo(request: Request) -> Repo:
     return repo
 
 
+def get_source(request: Request) -> SettingsSource:
+    """Return the source of the app's settings."""
+    return cast("SettingsSource", request.app.state.source)
+
+
 def get_settings(request: Request) -> Settings:
-    """Return the app's configuration."""
-    return cast("Settings", request.app.state.settings)
+    """Return the settings in effect now, read again for each request."""
+    return get_source(request).reload()
 
 
 def path_id(prefix: str, name: str = "novel_id") -> Callable[..., str]:

@@ -15,6 +15,7 @@ from novelhog.domain.types import Subscription
 from novelhog.net import Refused
 from novelhog.notifications.rules import NotificationMessage
 from novelhog.repo import Repo
+from novelhog.settings_source import SettingsSource
 from novelhog.vapid import VapidKeys
 
 TTL_S = 86400
@@ -125,20 +126,27 @@ def build_registry(
 
 
 class RegistryHolder:
-    """Hands out the channel registry, rebuilding it while push is configured but not registered.
+    """Hands out the channel registry, rebuilding it when the push contact changes or is missing.
 
     The worker may start before the API has created the VAPID keys; checking again on each
     `get()` (one `settings` SELECT while `webpush` is missing) picks the keys up without a restart.
+    The contact can be edited on the settings page; a registry built with another is replaced.
     """
 
-    def __init__(self, settings: Settings, repo: Repo, session: requests.Session) -> None:
-        self._settings = settings
+    def __init__(self, source: SettingsSource, repo: Repo, session: requests.Session) -> None:
+        self._source = source
         self._repo = repo
         self._session = session
-        self._registry: dict[str, NotificationChannel] = build_registry(settings, repo, session)
+        self._build(source.current())
 
     def get(self) -> dict[str, NotificationChannel]:
         """Return the current registry."""
-        if self._settings.webpush_enabled and "webpush" not in self._registry:
-            self._registry = build_registry(self._settings, self._repo, self._session)
+        settings = self._source.current()
+        unregistered = settings.webpush_enabled and "webpush" not in self._registry
+        if unregistered or settings.vapid_subject != self._contact:
+            self._build(settings)
         return self._registry
+
+    def _build(self, settings: Settings) -> None:
+        self._contact = settings.vapid_subject
+        self._registry = build_registry(settings, self._repo, self._session)

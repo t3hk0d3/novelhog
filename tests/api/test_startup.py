@@ -27,6 +27,13 @@ class TestStartup__OnDatabaseAtHead:
             assert vapid.load(repo) is None
 
 
+class TestStartup__WithAStoredContactAndAPublicUrl:
+    def test_startup__creates_the_push_keys(self, settings: Settings, repo: Repo) -> None:
+        repo.settings.update_overrides({"vapid_subject": "mailto:me@example.com"})
+        with TestClient(create_app(replace(settings, vapid_subject=None), repo=repo)):
+            assert vapid.load(repo) is not None
+
+
 class TestStartup__OnOutdatedDatabase:
     def test_startup__raises_schema_outdated(
         self, settings: Settings, empty_database_url: str
@@ -50,6 +57,7 @@ class TestStartup__WithoutDatabase:
         document = json.loads(result.stdout)
         schemas = document["components"]["schemas"]
         assert "/api/v1/settings" in document["paths"]
+        assert set(document["paths"]["/api/v1/config"]) == {"get", "patch"}
         assert {"SettingsOut", "ErrorBody"} <= set(schemas)
         assert not any(name.endswith(("-Input", "-Output")) for name in schemas)
 

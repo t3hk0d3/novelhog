@@ -24,20 +24,38 @@ NOVELHOG_SERVICES = ["novelhog-migrate", "novelhog-web", "novelhog-worker"]
 SERVICES = [*NOVELHOG_SERVICES, "flaresolverr"]
 
 
-def _services(compose_file: str, version: str | None = None) -> dict[str, Any]:
-    """The resolved services of `compose_file`, with `NOVELHOG_VERSION` set or unset."""
-    env = {k: v for k, v in os.environ.items() if k != "NOVELHOG_VERSION"}
-    if version is not None:
-        env["NOVELHOG_VERSION"] = version
+FORWARDED = [
+    "NOVELHOG_REFRESH_MIN_INTERVAL",
+    "NOVELHOG_REFRESH_MAX_INTERVAL",
+    "NOVELHOG_REQUEST_DELAY",
+    "NOVELHOG_MAX_TOC_PAGES",
+    "NOVELHOG_MAX_IMAGE_BYTES",
+    "NOVELHOG_MAX_IMAGE_PIXELS",
+    "NOVELHOG_IMAGE_MAX_DIMENSION",
+    "NOVELHOG_ALLOW_PRIVATE_FETCH",
+    "NOVELHOG_CLAIM_TTL",
+    "NOVELHOG_IDLE_SLEEP",
+]
+
+
+def _services(compose_file: str, **variables: str) -> dict[str, Any]:
+    """The resolved services of `compose_file` with only `variables` set.
+
+    A developer's own `.env` file and exported `NOVELHOG_` variables are kept out.
+    """
+    env = {k: v for k, v in os.environ.items() if not k.startswith("NOVELHOG_")} | variables
     config = subprocess.run(  # noqa: S603 - fixed argv, no shell
-        ["docker", "compose", "-f", compose_file, "config", "--format", "json"],  # noqa: S607
+        [  # noqa: S607
+            "docker", "compose", "--env-file", os.devnull, "-f", compose_file,
+            "config", "--format", "json",
+        ],
         cwd=ROOT,
         env=env,
         capture_output=True,
         text=True,
         timeout=60,
         check=True,
-    )
+    )  # fmt: skip
     services: dict[str, Any] = json.loads(config.stdout)["services"]
     return services
 
@@ -61,7 +79,7 @@ class TestComposeYaml__Parsed:
 
 class TestComposeYaml__WithVersion:
     def test_compose_yaml__novelhog_services_use_that_tag(self) -> None:
-        services = _services("compose.yaml", version="1.2.3")
+        services = _services("compose.yaml", NOVELHOG_VERSION="1.2.3")
         assert {services[name]["image"] for name in NOVELHOG_SERVICES} == {f"{IMAGE}:1.2.3"}
 
 
@@ -92,3 +110,20 @@ class TestComposeDevYaml__Parsed:
         assert all(
             services[name]["develop"]["watch"] for name in ["novelhog-web", "novelhog-worker"]
         )
+
+
+@pytest.mark.parametrize("compose_file", ["compose.yaml", "compose.dev.yaml"])
+@pytest.mark.parametrize("service", ["novelhog-web", "novelhog-worker"])
+class TestComposeFiles__ForwardedSettings:
+    def test_compose_files__pass_each_value_that_is_set(
+        self, compose_file: str, service: str
+    ) -> None:
+        values = {name: str(at) for at, name in enumerate(FORWARDED, start=1)}
+        environment = _services(compose_file, **values)[service]["environment"]
+        assert {name: environment.get(name) for name in FORWARDED} == values
+
+    def test_compose_files__pass_empty_values_when_none_is_set(
+        self, compose_file: str, service: str
+    ) -> None:
+        environment = _services(compose_file)[service]["environment"]
+        assert {name: environment.get(name) for name in FORWARDED} == dict.fromkeys(FORWARDED, "")

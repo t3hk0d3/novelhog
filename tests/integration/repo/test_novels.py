@@ -9,6 +9,7 @@ import pytest
 from sqlalchemy import Connection, insert, select, update
 
 from novelhog.domain.errors import Conflict, NotFound, ServiceUnavailable, ValidationFailed
+from novelhog.domain.refresh import RefreshBounds
 from novelhog.domain.tasks import PRIORITY_REFRESH, TaskKind, TaskState
 from novelhog.repo import Repo, db
 from novelhog.repo import events as event_log
@@ -618,3 +619,20 @@ class TestDelete__AgainstWritersOfTheNovelsRows:
         published.novels.delete(novel_id)
         with db.write(published.engine) as conn:
             assert lock_novel(conn, novel_id) is False
+
+
+class TestCreate__WhenTheRefreshBoundsChangedAfterConstruction:
+    def test_create__stores_the_new_minimum_as_the_interval(self, published: Repo) -> None:
+        published.use_refresh_bounds(lambda: RefreshBounds(7200, 14400))
+        assert published.novels.create(URL, followed=True).refresh_interval == 7200
+
+
+class TestCreate__WithOnlyTheIntegerBounds:
+    def test_create__uses_the_constructor_argument(
+        self, published: Repo, migrated_database: str
+    ) -> None:
+        other = Repo(migrated_database, clock=published.clock, refresh_min_interval=1234)
+        try:
+            assert other.novels.create(URL, followed=True).refresh_interval == 1234
+        finally:
+            other.engine.dispose()

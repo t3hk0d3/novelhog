@@ -17,10 +17,11 @@ from novelhog.api import serve
 from novelhog.api.app import create_app
 from novelhog.config import Settings, load
 from novelhog.flaresolverr import FlareSolverr
-from novelhog.image_fetcher import ImageFetcher
+from novelhog.image_fetcher import ImageFetcher, ImageLimits
 from novelhog.notifications.channels import RegistryHolder
 from novelhog.repo import Repo, SchemaOutdated
 from novelhog.scraper_adapter import ScraperAdapter
+from novelhog.settings_source import SettingsSource
 from novelhog.storage import LocalStaticStorage
 from novelhog.worker.loop import Worker
 
@@ -107,19 +108,25 @@ def _worker(settings: Settings) -> int:
     session = net.GuardedSession(allow_private=settings.allow_private_fetch)
     # One FlareSolverr session and clearance cache per worker, for pages and images alike.
     flaresolverr = FlareSolverr(settings.flaresolverr_url, settings.worker_id)
+    # One source for every component, reloaded by the worker, so a whole task sees one snapshot.
+    source = SettingsSource(settings, repo.settings)
+
+    def image_limits() -> ImageLimits:
+        now = source.current()
+        return ImageLimits(now.max_image_bytes, now.max_image_pixels, now.image_max_dimension)
+
     worker = Worker(
         repo,
-        ScraperAdapter(settings, flaresolverr=flaresolverr),
+        ScraperAdapter(settings, flaresolverr=flaresolverr, current=source.current),
         ImageFetcher(
             session,
-            max_bytes=settings.max_image_bytes,
-            max_pixels=settings.max_image_pixels,
-            max_dimension=settings.image_max_dimension,
+            limits=image_limits,
             flaresolverr=flaresolverr,
         ),
         LocalStaticStorage(settings.static_dir, settings.static_base_url),
-        RegistryHolder(settings, repo, session).get,
+        RegistryHolder(source, repo, session).get,
         settings,
+        source=source,
     )
 
     def stop(_signum: int, _frame: FrameType | None) -> None:

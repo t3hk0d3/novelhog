@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from datetime import datetime
 
+from novelhog.domain.refresh import RefreshBounds
 from novelhog.repo import db
 from novelhog.repo.chapters import Chapters
 from novelhog.repo.consumers import Consumers
@@ -37,16 +38,20 @@ class Repo:
         refresh_max_interval: int = 2592000,
         handlers: HandlerRegistry | None = None,
     ) -> None:
-        """Open the database; `handlers` overrides the task handler registry (tests)."""
+        """Open the database; `handlers` overrides the task handler registry (tests).
+
+        The two intervals are the refresh bounds until `use_refresh_bounds` is called.
+        """
         self.engine = db.create_engine(url)
         self.clock = clock
         self.static_base_url = static_base_url
+        fixed = RefreshBounds(refresh_min_interval, refresh_max_interval)
+        self._refresh_bounds: Callable[[], RefreshBounds] = lambda: fixed
         self.context = RepoContext(
             engine=self.engine,
             clock=clock,
             static_base_url=static_base_url,
-            refresh_min_interval=refresh_min_interval,
-            refresh_max_interval=refresh_max_interval,
+            refresh_bounds=lambda: self._refresh_bounds(),
         )
         self.chapters = Chapters(self.context)
         self.consumers = Consumers(self.context)
@@ -60,6 +65,10 @@ class Repo:
         self.tasks = Tasks(self.context, handlers)
         self.trash = Trash(self.context)
         self.work = Work(self.context)
+
+    def use_refresh_bounds(self, bounds: Callable[[], RefreshBounds]) -> None:
+        """Ask `bounds` for the refresh bounds from now on, each time they are needed."""
+        self._refresh_bounds = bounds
 
     def migrate(self) -> str:
         """Apply pending migrations and return the head revision."""

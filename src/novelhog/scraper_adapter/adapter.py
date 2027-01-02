@@ -173,8 +173,12 @@ class ScraperAdapter:
         settings: Settings,
         resolver: Callable[[str], list[str]] = net.default_resolver,
         flaresolverr: FlareSolverr | None = None,
+        *,
+        current: Callable[[], Settings] | None = None,
     ) -> None:
+        """`current` returns the settings now in effect; without it, `settings` always applies."""
         self._settings = settings
+        self._current = current if current is not None else lambda: settings
         self._resolver = resolver
         self._flaresolverr = flaresolverr or FlareSolverr(
             settings.flaresolverr_url, settings.worker_id
@@ -197,7 +201,7 @@ class ScraperAdapter:
             flaresolverr_fallback(self._flaresolverr),
         ):
             novel = self._open(novel_id, host, toc_url)
-            with page_budget(self._settings.max_toc_pages):
+            with page_budget(self._current().max_toc_pages):
                 novel.sync_toc()
             pages: list[str] = novel.novel_data_helper.get_all_toc_fragments()
             urls = self._normalised(novel.chapters_url_list)

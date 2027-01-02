@@ -1,4 +1,4 @@
-import type { Chapter, ChapterState, Novel, Settings } from '../api/client';
+import type { Chapter, ChapterState, Config, ConfigItem, Novel, Settings } from '../api/client';
 
 /** A fully populated novel; override only what a test cares about. */
 export function makeNovel(overrides: Partial<Novel> = {}): Novel {
@@ -62,5 +62,39 @@ export function makeSettings(
     static_base_url: '/static',
     refresh_min_interval: 900,
     refresh_max_interval: 86400,
+  };
+}
+
+type ConfigRow = [key: string, value: ConfigItem['value'], min: number | null, max: number | null];
+
+const CONFIG_ROWS: ConfigRow[] = [
+  ['refresh_min_interval', 21600, 900, 31536000],
+  ['refresh_max_interval', 2592000, 900, 31536000],
+  ['request_delay', 1, 0, 3600],
+  ['max_toc_pages', 1000, 1, 100000],
+  ['max_image_bytes', 2097152, 1024, 52428800],
+  ['max_image_pixels', 40000000, 10000, 200000000],
+  ['image_max_dimension', 1600, 0, 20000],
+  ['vapid_subject', null, null, null],
+  ['public_url', null, null, null],
+  ['allowed_hosts', [], null, null],
+  ['allow_private_fetch', false, null, null],
+];
+const READ_ONLY = ['allowed_hosts', 'allow_private_fetch'];
+
+/** A /config body with every setting at its default; `overrides` change items by key. */
+export function makeConfig(overrides: Record<string, Partial<ConfigItem>> = {}): Config {
+  return {
+    items: CONFIG_ROWS.map(([key, value, min, max]) => ({
+      key,
+      variable: `NOVELHOG_${key.toUpperCase()}`,
+      value,
+      default: value,
+      source: 'default',
+      editable: !READ_ONLY.includes(key),
+      min,
+      max,
+      ...overrides[key],
+    })),
   };
 }

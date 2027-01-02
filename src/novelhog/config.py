@@ -3,7 +3,7 @@
 import os
 import socket
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import MISSING, dataclass, fields
 from pathlib import Path
 from typing import Literal
 
@@ -19,6 +19,7 @@ class Settings:
     """Immutable settings for the API, the worker and the CLI.
 
     `ignored` names the removed variables that are set; the worker logs `config_ignored` for each.
+    `env_keys` names the fields the environment set; the database cannot override those.
     """
 
     data_dir: Path
@@ -43,6 +44,7 @@ class Settings:
     worker_id: str
     http_port: int
     ignored: tuple[str, ...] = ()
+    env_keys: frozenset[str] = frozenset()
 
     @property
     def static_dir(self) -> Path:
@@ -53,6 +55,11 @@ class Settings:
     def webpush_enabled(self) -> bool:
         """Web Push works only when both the public URL and the VAPID subject are set."""
         return self.public_url is not None and self.vapid_subject is not None
+
+
+def variable(key: str) -> str:
+    """Return the full name of the environment variable that sets the field `key`."""
+    return _PREFIX + key.upper()
 
 
 def _get(env: Mapping[str, str], name: str) -> str | None:
@@ -104,6 +111,15 @@ def _bool(env: Mapping[str, str], name: str, default: bool) -> bool:
     raise ValueError(msg)
 
 
+def _env_keys(env: Mapping[str, str]) -> frozenset[str]:
+    """The settings `env` sets; a field with a default is not itself a setting."""
+    return frozenset(
+        field.name
+        for field in fields(Settings)
+        if field.default is MISSING and _get(env, field.name.upper()) is not None
+    )
+
+
 def load(env: Mapping[str, str] = os.environ) -> Settings:
     """Build Settings from `env`, applying the spec section 9 defaults."""
     data_dir = Path(_text(env, "DATA_DIR", "/data"))
@@ -137,4 +153,5 @@ def load(env: Mapping[str, str] = os.environ) -> Settings:
         worker_id=_text(env, "WORKER_ID", f"{socket.gethostname()}:{os.getpid()}"),
         http_port=_int(env, "HTTP_PORT", 8080),
         ignored=tuple(_PREFIX + name for name in _REMOVED if _get(env, name) is not None),
+        env_keys=_env_keys(env),
     )

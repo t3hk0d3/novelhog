@@ -12,8 +12,12 @@ _BACKOFF_START_S = 5.0
 
 
 def configure_runtime(settings: Settings) -> None:
-    """Process-wide worker setup; the loop (Task 25) calls it once at startup."""
-    images.configure_pixel_limit(settings.max_image_pixels)
+    """Process-wide worker setup; the loop (Task 25) calls it once at startup.
+
+    Pillow's limit is only a backstop: new images are checked against the current
+    `max_image_pixels`, while images stored under a higher one must still open for exports.
+    """
+    images.configure_pixel_limit(max(images.PILLOW_PIXEL_LIMIT, settings.max_image_pixels))
 
 
 class Heartbeat:

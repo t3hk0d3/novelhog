@@ -4,6 +4,30 @@
  */
 
 export interface paths {
+    "/api/v1/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Config
+         * @description Return every setting the page shows with its value, default and source.
+         */
+        get: operations["get_config"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update Config
+         * @description Store the given values, null removing one; changes everything or nothing.
+         */
+        patch: operations["update_config"];
+        trace?: never;
+    };
     "/api/v1/events": {
         parameters: {
             query?: never;
@@ -428,6 +452,46 @@ export interface components {
          */
         ChapterState: "not_requested" | "pending" | "downloading" | "downloaded" | "error";
         /**
+         * ConfigItem
+         * @description One setting of the settings page; `min` and `max` are null where they do not apply.
+         *
+         *     `editable` tells whether the page may ever change it; with `source` `env` it is locked.
+         */
+        ConfigItem: {
+            default: components["schemas"]["ConfigValue"];
+            /** Editable */
+            editable: boolean;
+            /** Key */
+            key: string;
+            /** Max */
+            max: number | null;
+            /** Min */
+            min: number | null;
+            source: components["schemas"]["Source"];
+            value: components["schemas"]["ConfigValue"];
+            /** Variable */
+            variable: string;
+        };
+        /**
+         * ConfigOut
+         * @description `GET /api/v1/config`: the settings in the order the page shows them.
+         */
+        ConfigOut: {
+            /** Items */
+            items: components["schemas"]["ConfigItem"][];
+        };
+        /**
+         * ConfigPatch
+         * @description `PATCH /api/v1/config`: new values by key; null returns to the default.
+         */
+        ConfigPatch: {
+            /** Values */
+            values: {
+                [key: string]: unknown;
+            };
+        };
+        ConfigValue: number | boolean | string | string[] | null;
+        /**
          * ErrorBody
          * @description Every error response: `{"error": {"code", "message", "details"?}}`.
          */
@@ -648,6 +712,12 @@ export interface components {
             static_base_url: string;
         };
         /**
+         * Source
+         * @description Where a setting's value comes from, highest precedence first.
+         * @enum {string}
+         */
+        Source: "env" | "database" | "default";
+        /**
          * Subscription
          * @description The `Subscription` object of any channel; the address is never included.
          */
@@ -755,6 +825,86 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    get_config: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    update_config: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfigPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     stream_events: {
         parameters: {
             query?: {

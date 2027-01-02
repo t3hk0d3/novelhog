@@ -159,7 +159,7 @@ class Novels:
         self._engine = context.engine
         self._clock = context.clock
         self._static_base_url = context.static_base_url
-        self._refresh_min_interval = context.refresh_min_interval
+        self._refresh_bounds = context.refresh_bounds
         self._queue = TaskQueue(context)
 
     def _snapshot(self, conn: Connection, novel_id: str, now: datetime) -> NovelView:
@@ -208,7 +208,7 @@ class Novels:
                         host=host,
                         toc_url=normalized,
                         followed=followed,
-                        refresh_interval=self._refresh_min_interval,
+                        refresh_interval=self._refresh_bounds().min_s,
                         created_at=now,
                         updated_at=now,
                     )

@@ -561,6 +561,8 @@ on the wire are RFC 3339 UTC with milliseconds and a `Z` suffix
 
 ```
 GET    /api/v1/settings
+GET    /api/v1/config
+PATCH  /api/v1/config
 GET    /api/v1/hosts
 GET    /api/v1/novels
 POST   /api/v1/novels
@@ -837,7 +839,15 @@ refresh_max_interval   int              seconds
 
 The UI loads it once, hides the notifications bell when
 `notifications.channels.webpush.enabled` is false, and uses `vapid_public_key`
-for `PushManager.subscribe`. The key is read from the `settings` table.
+for `PushManager.subscribe`. The key is read from the `settings` table. The
+intervals and the push contact are the effective values: environment, then the
+value saved on the settings page, then the default.
+
+`GET /api/v1/config` and `PATCH /api/v1/config` are the settings page's: they list
+the settings it shows, with value, default and source, and store new ones. The
+shapes, ranges and errors (`422 setting_not_editable`, `422 invalid_setting`,
+`409 setting_locked`) are in section 6 of the
+[settings page design](2027-01-02-settings-page-design.md).
 
 **Subscription** (any channel):
 `{id: "SB…", channel: string, label: string | null, created_at: string}`; the
@@ -1032,6 +1042,8 @@ finish_sync(...):                                     # ONE fenced transaction; 
 - Initial import never sets `released_at`, never auto-queues, never notifies.
 - With `MIN = 6 h`, `MAX = 30 d` the interval walks 6 h → 12 h → 1 d → 2 d → 4 d
   → 8 d → 16 d → 30 d while nothing is found, and resets to 6 h on any release.
+- The doubled interval never falls below `MIN`, so a raised minimum reaches a quiet
+  novel at its next sync (`2027-01-02-settings-page-design.md`, section 5).
 - A failed sync (site error) backs off the same way, so a dead site settles at
   monthly; a manual sync forces an immediate retry. Infrastructure errors never
   change the interval.
@@ -1375,8 +1387,8 @@ Package `novelhog`, under `src/novelhog/`.
   the download.
 - **Pixel cap:** an image whose header declares more than
   `NOVELHOG_MAX_IMAGE_PIXELS` (default 40 000 000) pixels is rejected before it
-  is decoded (decompression-bomb guard); Pillow's own limit is set to the same
-  value.
+  is decoded (decompression-bomb guard). Pillow's own limit is the larger of that
+  value and 200 000 000, so images stored under a higher cap still open for exports.
 - **Originals are kept**: images are stored in the format they were served in; no
   format conversion at ingest.
 - **Oversized images are downscaled** at ingest, in their original format, when
@@ -1501,11 +1513,15 @@ on click.
 
 ## 9. Configuration
 
+A non-empty variable wins over the value saved on the settings page, which wins over the
+default. Which settings the page shows and edits, and their ranges, are in section 4 of the
+[settings page design](2027-01-02-settings-page-design.md).
+
 | Variable | Default | Meaning |
 |---|---|---|
 | `NOVELHOG_DATA_DIR` | `/data` | Holds `db/` (default SQLite location) and `static/` |
 | `NOVELHOG_DATABASE_URL` | `sqlite:////data/db/app.db` | SQLAlchemy URL; `postgresql+psycopg://…` for Postgres |
-| `NOVELHOG_PUBLIC_URL` | — (required for push) | External HTTPS URL, used in push links, the VAPID claim and the host check |
+| `NOVELHOG_PUBLIC_URL` | — (required for push) | External HTTPS URL, used in push links, the VAPID claim and the host check; one saved on the settings page is used for push only |
 | `NOVELHOG_VAPID_SUBJECT` | — (required for push) | `mailto:` contact for the VAPID claim |
 | `NOVELHOG_ALLOWED_HOSTS` | — | Extra comma-separated host names the API accepts (§5.9) |
 | `NOVELHOG_FLARESOLVERR_URL` | `http://flaresolverr:8191` | |
@@ -1870,6 +1886,10 @@ manifest makes the app installable.
   - A small inline script in `index.html` applies the stored theme before first
     paint, so a reload never flashes the wrong theme.
   - All colours are design tokens defined for both themes.
+- **Settings (`/settings`)**: opened by a gear icon link (`aria-label` "Settings") left
+  of the theme switcher. Shows the settings of `GET /config` in groups, each with where
+  its value comes from, and saves changes with one `PATCH /config`. Layout and behaviour
+  are in section 7 of the [settings page design](2027-01-02-settings-page-design.md).
 - Visual design is done during implementation with the `frontend-design` skill.
 
 ### Sketches

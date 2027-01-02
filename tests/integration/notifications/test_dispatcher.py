@@ -280,11 +280,12 @@ class TestDispatch__WithARegistryHolder:
 
         from novelhog import config, vapid
         from novelhog.notifications.channels import RegistryHolder
+        from novelhog.settings_source import SettingsSource
 
         settings = config.load(
             {"NOVELHOG_PUBLIC_URL": PUBLIC, "NOVELHOG_VAPID_SUBJECT": "mailto:a@b.c"}
         )
-        holder = RegistryHolder(settings, repo, requests.Session())
+        holder = RegistryHolder(SettingsSource(settings), repo, requests.Session())
         novel = _start(repo)
         _subscribe(repo, "a")
         _release(repo, novel, [1])

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
+import { SettingsIcon } from './icons';
 import { ThemeSwitch } from './ThemeSwitch';
 
 interface HeaderProps {
@@ -16,6 +17,16 @@ export function Header({ addNovel, bell }: HeaderProps) {
         novelhog
       </Link>
       {addNovel}
+      <Link
+        to="/settings"
+        aria-label="Settings"
+        title="Settings"
+        className="group inline-flex size-9 items-center justify-center rounded-full text-ink transition-colors duration-200 hover:bg-line hover:text-accent"
+      >
+        <span className="flex items-center justify-center transition duration-200 group-hover:scale-105">
+          <SettingsIcon />
+        </span>
+      </Link>
       <ThemeSwitch />
       {bell}
     </header>

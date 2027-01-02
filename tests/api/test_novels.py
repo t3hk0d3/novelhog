@@ -283,3 +283,11 @@ class TestNovelDerivedFields:
                 event["next_refresh_at"],
                 event["syncing"],
             )
+
+
+class TestCreateNovel__AfterTheStoredMinimumIntervalChanged:
+    def test_create_novel__uses_the_new_interval(self, client: TestClient, repo: Repo) -> None:
+        repo.hosts.publish(["example.org"])
+        repo.settings.update_overrides({"refresh_min_interval": 7200})  # by another process
+        novel_id = str(_create(client)["id"])
+        assert repo.novels.get(novel_id).refresh_interval == 7200

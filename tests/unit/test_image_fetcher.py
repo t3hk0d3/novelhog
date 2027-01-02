@@ -16,7 +16,7 @@ from structlog.testing import capture_logs
 
 from novelhog import images, net
 from novelhog.flaresolverr import FlareSolverr
-from novelhog.image_fetcher import USER_AGENT, ImageFetcher
+from novelhog.image_fetcher import USER_AGENT, ImageFetcher, ImageLimits
 from tests.fixtures.fake_flaresolverr import FakeFlareSolverr
 from tests.fixtures.images.helpers import Route, Server, make_animated, make_image
 
@@ -33,9 +33,7 @@ def fetcher(
     session = net.GuardedSession(allow_private=private, resolver=lambda h: ["127.0.0.1"])
     return ImageFetcher(
         session,
-        max_bytes=max_bytes,
-        max_pixels=max_pixels,
-        max_dimension=max_dimension,
+        limits=lambda: ImageLimits(max_bytes, max_pixels, max_dimension),
         deadline=deadline,
     )
 
@@ -66,10 +64,33 @@ class TestImageFetcherFetch__Allowed:
 
         session = Spy()
         http_server.routes["/a.png"] = (200, {}, make_image("PNG"))
-        ImageFetcher(session, max_bytes=10**6, max_pixels=10**6, max_dimension=0).fetch(
+        ImageFetcher(session, limits=lambda: ImageLimits(10**6, 10**6, 0)).fetch(
             http_server.url("/a.png")
         )
         assert "Mozilla" in seen[0]
+
+
+class TestImageFetcherFetch__AfterTheLimitsChanged:
+    @pytest.mark.parametrize("limits", [ImageLimits(50, 10_000, 0), ImageLimits(10**6, 100, 0)])
+    def test_fetch__refuses_an_image_over_the_new_limit(
+        self, http_server: Server, limits: ImageLimits
+    ) -> None:
+        http_server.routes["/a.png"] = (200, {}, make_image("PNG", (50, 50)))
+        current = [ImageLimits(10**6, 10_000, 0)]
+        f = ImageFetcher(requests.Session(), limits=lambda: current[0])
+        assert f.fetch(http_server.url("/a.png")) is not None
+        current[0] = limits
+        assert f.fetch(http_server.url("/a.png")) is None
+
+    def test_fetch__shrinks_to_the_new_dimension(self, http_server: Server) -> None:
+        http_server.routes["/a.png"] = (200, {}, make_image("PNG", (80, 40)))
+        current = [ImageLimits(10**6, 10_000, 0)]
+        f = ImageFetcher(requests.Session(), limits=lambda: current[0])
+        current[0] = ImageLimits(10**6, 10_000, 20)
+        result = f.fetch(http_server.url("/a.png"))
+        assert result is not None
+        with Image.open(io.BytesIO(result.data)) as img:
+            assert img.size == (20, 10)
 
 
 class TestImageFetcherFetch__TooBig:
@@ -103,9 +124,7 @@ class TestImageFetcherFetch__TooBig:
             def get(self, url, **kwargs):  # type: ignore[no-untyped-def]
                 return response
 
-        f = ImageFetcher(
-            FakeSession(), max_bytes=100, max_pixels=10, max_dimension=0, deadline=60.0
-        )
+        f = ImageFetcher(FakeSession(), limits=lambda: ImageLimits(100, 10, 0), deadline=60.0)
         assert f.fetch("http://x/") is None
         assert response.raw.pulled == 16 * 1024  # stopped after the first chunk
 
@@ -198,7 +217,7 @@ class TestImageFetcherFetch__Malformed:
             def get(self, url, **kwargs):  # type: ignore[no-untyped-def]
                 return Response(payloads.pop())
 
-        f = ImageFetcher(Fake(), max_bytes=10**6, max_pixels=40_000_000, max_dimension=16)
+        f = ImageFetcher(Fake(), limits=lambda: ImageLimits(10**6, 40_000_000, 16))
         for _ in range(500):
             data = bytearray(rnd.choice(seeds))
             for _ in range(rnd.randint(0, 6)):
@@ -288,9 +307,7 @@ CHALLENGE = (403, {"cf-mitigated": "challenge", "Content-Type": "text/html"}, b"
 
 def cleared_fetcher(solver: FlareSolverr) -> ImageFetcher:
     session = net.GuardedSession(allow_private=True, resolver=lambda h: ["127.0.0.1"])
-    return ImageFetcher(
-        session, max_bytes=10**6, max_pixels=10**6, max_dimension=0, flaresolverr=solver
-    )
+    return ImageFetcher(session, limits=lambda: ImageLimits(10**6, 10**6, 0), flaresolverr=solver)
 
 
 def solver_clearance(domain: str = "site.test") -> dict[str, Any]:

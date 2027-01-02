@@ -1,6 +1,8 @@
 """The worker main loop (spec section 6.1, tasks spec section 6).
 
-`Worker.step` is one iteration of the tasks spec section 6 loop:
+`Worker.step` first reloads the settings, so values saved on the settings page apply from the next
+task on, and every part of one step sees the same ones. Then comes one iteration of the tasks spec
+section 6 loop:
 
 1. recover lapsed claims (always): the notifier's consumers, then lapsed tasks (`Runner.recover`),
 2. `_dispatch_notifications` (always runs, never returns early; a failure is logged; keeps
@@ -29,6 +31,7 @@ from novelhog.config import Settings
 from novelhog.domain.tasks import TASK_REPAIR_INTERVAL
 from novelhog.notifications import dispatcher
 from novelhog.repo import Repo
+from novelhog.settings_source import SettingsSource
 from novelhog.storage import StaticStorage
 from novelhog.worker import maintenance, refresh, runtime
 from novelhog.worker.runner import Runner, RunnerBackoff
@@ -55,6 +58,8 @@ class Worker:
         channels: dispatcher.Registry,
         settings: Settings,
         *,
+        # Shared with the components that follow the saved settings; without one, the worker's own.
+        source: SettingsSource | None = None,
         stop: threading.Event | None = None,
         clock: Callable[[], datetime] | None = None,
         monotonic: Callable[[], float] = time.monotonic,
@@ -64,7 +69,10 @@ class Worker:
         self._adapter = adapter
         self._storage = storage
         self._channels = channels
-        self._settings = settings
+        self._settings = settings  # the environment's: only for settings that cannot be edited
+        self._source = source if source is not None else SettingsSource(settings, repo.settings)
+        self._ignored_logged: set[str] = set()
+        repo.use_refresh_bounds(self._source.refresh_bounds)
         self._stop = stop if stop is not None else threading.Event()
         self._clock = clock if clock is not None else repo.clock
         self._monotonic = monotonic
@@ -97,6 +105,7 @@ class Worker:
         """Start up, then step until stopped. Raises `SchemaOutdated` at startup."""
         runtime.configure_runtime(self._settings)
         self._repo.require_current()
+        self._reload_settings()
         refresh.publish_hosts(self._repo, self._adapter)
         self._repo.work.recover()
         self._runner.recover()
@@ -127,6 +136,7 @@ class Worker:
 
     def step(self) -> StepResult:
         """Do one unit of work and name it (tasks spec section 6)."""
+        self._reload_settings()
         self._repo.work.recover()
         self._runner.recover()
         behind = self._dispatch_notifications()
@@ -138,6 +148,14 @@ class Worker:
             return "notify"
         self._maintain()
         return "idle"
+
+    def _reload_settings(self) -> None:
+        """Take over the saved settings; each stored key that cannot be used is logged once."""
+        self._runner.use_settings(self._source.reload())
+        for key in self._source.resolved().ignored:
+            if key not in self._ignored_logged:
+                self._ignored_logged.add(key)
+                log.get(worker_id=self._settings.worker_id).warning("setting_ignored", key=key)
 
     def _dispatch_notifications(self) -> bool:
         """Deliver the event log to the channels; True when the notifier is still behind.
@@ -154,7 +172,7 @@ class Worker:
                     self._channels,
                     owner=settings.worker_id,
                     ttl=settings.claim_ttl,
-                    public_url=settings.public_url or "",
+                    public_url=self._source.current().public_url or "",
                 )
                 behind = report.advanced and report.events >= dispatcher.BATCH
                 if not behind or self._stop.is_set() or self._monotonic() >= deadline:

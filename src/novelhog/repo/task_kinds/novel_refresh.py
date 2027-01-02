@@ -107,8 +107,7 @@ class NovelRefreshHandler:
 
     def __init__(self, context: RepoContext) -> None:
         self._static_base_url = context.static_base_url
-        self._min_s = context.refresh_min_interval
-        self._max_s = context.refresh_max_interval
+        self._refresh_bounds = context.refresh_bounds
         self._rng = random.Random()  # noqa: S311 - refresh jitter, not security
         self._queue = TaskQueue(context)
 
@@ -248,12 +247,13 @@ class NovelRefreshHandler:
             return diff, values, now + timedelta(seconds=jittered(interval, result.rng))
         if not isinstance(result, SyncFailed):
             # The runner's `Failed` for a `run` that raised: a site error (v1 section 6.2).
+            bounds = self._refresh_bounds()
             interval = next_interval(
                 row.refresh_interval,
                 found_new=False,
                 failed=True,
-                min_s=self._min_s,
-                max_s=self._max_s,
+                min_s=bounds.min_s,
+                max_s=bounds.max_s,
             )
             initial = row.last_refreshed_at is None
             next_at = now + timedelta(seconds=jittered(interval, self._rng))

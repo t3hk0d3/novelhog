@@ -23,14 +23,19 @@ describe('Header', () => {
     expect(screen.getByRole('button', { name: /^Theme: / })).toBeInTheDocument();
   });
 
-  it('orders the slots: add novel, theme switcher, then the bell', () => {
+  it('links to the settings page', () => {
+    renderHeader();
+    expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings');
+  });
+
+  it('orders the controls: add novel, settings, theme switcher, then the bell', () => {
     renderHeader({
       addNovel: <button>Add novel</button>,
       bell: <button>Bell</button>,
     });
-    const names = screen
-      .getAllByRole('button')
-      .map((b) => b.getAttribute('aria-label') ?? b.textContent);
-    expect(names).toEqual(['Add novel', 'Theme: System', 'Bell']);
+    const names = [...screen.getByRole('banner').querySelectorAll('a, button')].map(
+      (control) => control.getAttribute('aria-label') ?? control.textContent,
+    );
+    expect(names).toEqual(['novelhog', 'Add novel', 'Settings', 'Theme: System', 'Bell']);
   });
 });
