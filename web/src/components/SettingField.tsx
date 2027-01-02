@@ -37,7 +37,7 @@ export function SettingField({ field, item, edit, problem, note, onEdit }: Setti
     <div
       role="group"
       aria-labelledby={`${id}-label`}
-      className="grid gap-x-4 gap-y-1 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:items-center"
+      className="grid gap-x-4 gap-y-1 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:items-baseline"
     >
       {item.editable ? (
         <label id={`${id}-label`} htmlFor={id} className="text-sm font-semibold">
