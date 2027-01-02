@@ -107,6 +107,9 @@ class TestValidate__WithANumberThatIsNotFinite:
 CONTACTS = ["mailto:me@example.com", "mailto:first.last+tag@mail.example.co.uk"]
 CONTACTS += ["https://example.com", "https://push.example-site.org"]
 BAD_CONTACTS = [
+    "mailto:\ud800@example.com",  # half a surrogate pair: no response could carry it
+    "mailto:\x00me@example.com",  # PostgreSQL cannot store it
+    "mailto:m\u00e9@example.com",
     "https://example.com:8443",
     "https://example.com/contact",
     "https://example.com/",

@@ -150,6 +150,21 @@ class TestPatchConfig__WithAnInvalidValue:
         assert repo.settings.overrides() == {}
 
 
+class TestPatchConfig__WithAContactThatCannotBeStoredOrSent:
+    @pytest.mark.parametrize("escape", ["\\ud800", "\\u0000"])
+    def test_patch_config__refuses_it_and_the_page_still_loads(
+        self, client: TestClient, repo: Repo, escape: str
+    ) -> None:
+        response = client.patch(
+            CONFIG,
+            content=f'{{"values": {{"vapid_subject": "mailto:{escape}@example.com"}}}}',
+            headers={"Content-Type": "application/json"},
+        )
+        assert refused(response) == (422, "invalid_setting", "vapid_subject")
+        assert repo.settings.overrides() == {}
+        assert client.get(CONFIG).status_code == 200
+
+
 class TestPatchConfig__WithAKeySetByTheEnvironment:
     @pytest.mark.parametrize("value", [7, None, "not even valid"])
     def test_patch_config__returns_409_and_stores_nothing(

@@ -10,7 +10,8 @@ Settings come from three places. The first one that has a value wins:
 ## The settings page
 
 Open it with the gear button in the header. It shows where each value comes from. A value set by an environment
-variable is locked and names its variable: remove the variable and restart novelhog to edit it on the page.
+variable is locked and names its variable. To edit it on the page, remove the variable, for example from `.env`,
+and run `docker compose up -d` (`docker compose restart` keeps the old variables).
 **Use default** removes a saved value.
 
 Nothing needs a restart. The worker uses a change from its next task on, within about 30 seconds when it is idle.
@@ -55,6 +56,18 @@ These are not shown on the page:
 | `NOVELHOG_VERSION` | `latest` | Image tag that `compose.yaml` runs (a Compose setting, not read by the app) |
 | `NOVELHOG_CLAIM_TTL` | `300` | Seconds until the work of a worker that stopped responding is taken over |
 | `NOVELHOG_IDLE_SLEEP` | `30` | Seconds the worker waits when there is no work |
+
+`compose.yaml` and the image already take care of the rest. It matters only for a setup of your own, where you
+pass the variable to the container yourself:
+
+| Variable | Default | |
+|---|---|---|
+| `NOVELHOG_FLARESOLVERR_URL` | `http://flaresolverr:8191` | The worker's FlareSolverr |
+| `NOVELHOG_WORKER_ID` | `<hostname>:<pid>` | Name of a worker; each worker needs its own |
+| `NOVELHOG_DATA_DIR` | `/data` | Holds the SQLite database and the static files |
+| `NOVELHOG_SCRAPER_DIR` | `/var/lib/novelhog/scraper` | The worker's scraper cache |
+| `NOVELHOG_STATIC_BACKEND` | `local` | Where covers and EPUBs are stored; `local` is the only choice |
+| `NOVELHOG_STATIC_BASE_URL` | `/static` | Address the browser loads covers and EPUBs from |
 
 !!! note "Variables set on the worker only"
     If an override file sets one of these variables on `novelhog-worker` alone, move it to `.env`. Otherwise the

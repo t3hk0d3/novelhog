@@ -53,7 +53,7 @@ ranges, so no existing install stops starting.
 | `max_image_bytes` | whole bytes | 1024 to 52428800 | 2097152 |
 | `max_image_pixels` | whole number | 10000 to 200000000 | 40000000 |
 | `image_max_dimension` | whole pixels | 0 (off), or 100 to 20000 | 1600 |
-| `vapid_subject` | text | `mailto:name@domain.tld`, or `https://host.tld` with no port or path; at most 200 characters | unset |
+| `vapid_subject` | text | `mailto:name@domain.tld`, or `https://host.tld` with no port or path; at most 200 characters, printable ASCII | unset |
 
 The `vapid_subject` rule is no looser than the check in `py_vapid`, which refuses to sign anything else: a looser
 rule would save a contact with which every push fails.

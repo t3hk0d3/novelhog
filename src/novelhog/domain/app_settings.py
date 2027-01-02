@@ -18,8 +18,11 @@ _CONTACT = "vapid_subject"
 _SMALLEST_DIMENSION = 100
 _MAX_CONTACT = 200
 _DOMAIN = r"[a-z0-9-]+(\.[a-z0-9-]+)+"
-# No looser than `py_vapid`, which refuses to sign for any other contact.
-_CONTACT_FORM = re.compile(rf"mailto:[^\s@]+@{_DOMAIN}|https://{_DOMAIN}", re.IGNORECASE)
+# No looser than `py_vapid`, which refuses to sign for any other contact. The name is printable
+# ASCII without "@": NUL cannot be stored in PostgreSQL, nor half a surrogate pair be sent.
+_CONTACT_FORM = re.compile(
+    rf"mailto:[!-?A-~]+@{_DOMAIN}|https://{_DOMAIN}", re.IGNORECASE | re.ASCII
+)
 
 
 class Source(StrEnum):
