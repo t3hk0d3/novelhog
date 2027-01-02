@@ -45,7 +45,7 @@ One styleguide for the whole project. Later plans follow it and extend it here.
 ```
 src/novelhog/{api,worker,domain,repo,scraper_adapter,exporter,notifications,
               storage.py,html_to_markdown.py,image_fetcher.py,images.py,net.py,
-              chapter_store.py,vapid.py,ids.py,config.py,log.py,cli.py}
+              chapter_store.py,vapid.py,ids.py,config.py,settings_source.py,log.py,cli.py}
 src/novelhog/repo/migrations/   (Alembic: env.py, versions/)
 src/novelhog/repo/task_kinds/   (per-kind repo handlers: the transactional half of a task)
 src/novelhog/worker/tasks/      (per-kind processors: the network half of a task)

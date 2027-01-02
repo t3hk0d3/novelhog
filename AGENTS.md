@@ -39,6 +39,7 @@ src/novelhog/
 ├── images.py             # Image manipulation and resizing
 ├── log.py                # Structlog configuration
 ├── net.py                # Network client utilities
+├── settings_source.py    # Effective settings: environment, then database, then defaults
 ├── storage.py            # Local filesystem disk storage management
 └── vapid.py              # Web Push VAPID keys handling
 web/                      # React 19 SPA frontend

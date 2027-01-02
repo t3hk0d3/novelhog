@@ -6,6 +6,8 @@ from datetime import datetime
 
 from sqlalchemy import Engine
 
+from novelhog.domain.refresh import RefreshBounds
+
 
 @dataclass(frozen=True)
 class RepoContext:
@@ -14,5 +16,4 @@ class RepoContext:
     engine: Engine
     clock: Callable[[], datetime]
     static_base_url: str
-    refresh_min_interval: int
-    refresh_max_interval: int
+    refresh_bounds: Callable[[], RefreshBounds]  # call when needed: the bounds can change

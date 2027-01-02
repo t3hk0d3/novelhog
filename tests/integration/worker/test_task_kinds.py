@@ -22,7 +22,8 @@ from novelhog.domain.chapters import ChapterState
 from novelhog.domain.errors import NotFound
 from novelhog.domain.exports import Format
 from novelhog.domain.hosts import CHAPTER_MAX_RETRIES
-from novelhog.domain.tasks import Done, Skip, Started, StartResult, TaskKind, TaskState
+from novelhog.domain.refresh import RefreshBounds
+from novelhog.domain.tasks import Done, Failed, Skip, Started, StartResult, TaskKind, TaskState
 from novelhog.repo import Repo, db
 from novelhog.repo import contents as contents_repo
 from novelhog.repo import exports as export_repo
@@ -199,6 +200,21 @@ class TestNovelRefresh__OnStart:
 
         with db.write(repo.engine) as conn:
             assert handler.begin(conn, orphan, repo.clock()) == Skip("novel gone")
+
+
+class TestNovelRefresh__WhenTheRefreshBoundsChangedAfterConstruction:
+    @pytest.mark.parametrize(("bounds", "interval"), [((90000, 99000), 90000), ((60, 120), 120)])
+    def test_complete__backs_off_within_the_new_bounds_when_run_raised(
+        self, repo: Repo, novel_id: str, bounds: tuple[int, int], interval: int
+    ) -> None:
+        handler = NovelRefreshHandler(repo.context)
+        [task] = refresh_tasks(repo, novel_id)
+        repo.use_refresh_bounds(lambda: RefreshBounds(*bounds))
+
+        with db.write(repo.engine) as conn:
+            handler.complete(conn, task, Failed("boom"), repo.clock())
+
+        assert novel_row(repo, novel_id).refresh_interval == interval
 
 
 class TestNovelRefresh__OnDoneOrFailed:
