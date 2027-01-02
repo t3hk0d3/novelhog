@@ -1513,6 +1513,10 @@ on click.
 
 ## 9. Configuration
 
+A non-empty variable wins over the value saved on the settings page, which wins over the
+default. Which settings the page shows and edits, and their ranges, are in section 4 of the
+[settings page design](2027-01-02-settings-page-design.md).
+
 | Variable | Default | Meaning |
 |---|---|---|
 | `NOVELHOG_DATA_DIR` | `/data` | Holds `db/` (default SQLite location) and `static/` |

@@ -15,7 +15,8 @@ docker compose up -d
 
 Open `http://localhost:8080`. The environment variables are optional for a first try on your own machine;
 see [Configuration](configuration.md) for what they do. To keep them across shells, put them in a `.env`
-file next to `compose.yaml`.
+file next to `compose.yaml`. Most other settings can be changed in the browser, on the
+[settings page](configuration.md#the-settings-page).
 
 ## Image tags
 

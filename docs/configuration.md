@@ -1,15 +1,64 @@
 # Configuration
 
-Settings are environment variables prefixed `NOVELHOG_`. The common ones:
+Settings come from three places. The first one that has a value wins:
+
+1. **An environment variable**, prefixed `NOVELHOG_`. With Docker Compose, put it in a `.env` file next to
+   `compose.yaml`. An empty value counts as not set.
+2. **The settings page**, which saves to the database.
+3. **The default.**
+
+## The settings page
+
+Open it with the gear button in the header. It shows where each value comes from. A value set by an environment
+variable is locked and names its variable: remove the variable and restart novelhog to edit it on the page.
+**Use default** removes a saved value.
+
+Nothing needs a restart. The worker uses a change from its next task on, within about 30 seconds when it is idle.
+
+| On the page | Variable | Default | Accepted |
+|---|---|---|---|
+| Check for new chapters at most every | `NOVELHOG_REFRESH_MIN_INTERVAL` | `21600` (6 hours) | 900 (15 minutes) to 31536000 (a year) seconds, not above the next one |
+| Check for new chapters at least every | `NOVELHOG_REFRESH_MAX_INTERVAL` | `2592000` (30 days) | The same range, not below the one above |
+| Pause between requests | `NOVELHOG_REQUEST_DELAY` | `1` | 0 to 3600 seconds |
+| Table of contents pages per sync | `NOVELHOG_MAX_TOC_PAGES` | `1000` | 1 to 100000 |
+| Largest download | `NOVELHOG_MAX_IMAGE_BYTES` | `2097152` (2 MB) | 1024 to 52428800 (50 MB) bytes |
+| Largest image | `NOVELHOG_MAX_IMAGE_PIXELS` | `40000000` (40 megapixels) | 10000 to 200000000 pixels |
+| Shrink images to | `NOVELHOG_IMAGE_MAX_DIMENSION` | `1600` | 100 to 20000 pixels on the longest side, or 0 to keep the size |
+| Push contact | `NOVELHOG_VAPID_SUBJECT` | unset | `mailto:you@example.com` or `https://example.com` |
+
+The ranges apply to values saved on the page; environment variables are not checked against them.
+
+- novelhog checks a novel at the shortest interval while it gets new chapters, and ever less often, up to the
+  longest, while it does not. A new interval applies from each novel's next check; checks already planned stay.
+- The image limits apply to images downloaded from then on. Stored images are kept as they are.
+
+## Set with environment variables only
+
+The page shows these three but cannot change them:
+
+| Variable | Default | |
+|---|---|---|
+| `NOVELHOG_ALLOWED_HOSTS` | unset | Extra comma-separated host names the API accepts |
+| `NOVELHOG_PUBLIC_URL` | unset | External HTTPS URL; its host passes the API's host check |
+| `NOVELHOG_ALLOW_PRIVATE_FETCH` | `false` | `true` lets the worker fetch from private network addresses |
+
+!!! warning "There is no login"
+    Anyone who can open novelhog can also change the settings on the page. That is why the three settings above,
+    which protect novelhog and your network, can only be changed where novelhog is installed.
+
+These are not shown on the page:
 
 | Variable | Default | |
 |---|---|---|
 | `NOVELHOG_HTTP_PORT` | `8080` | Caddy's listen port and the published port |
-| `NOVELHOG_PUBLIC_URL` | unset | External HTTPS URL; its host passes the API's host check |
-| `NOVELHOG_VAPID_SUBJECT` | unset | `mailto:` contact for Web Push |
-| `NOVELHOG_ALLOWED_HOSTS` | unset | Extra comma-separated host names the API accepts |
 | `NOVELHOG_DATABASE_URL` | `sqlite:////data/db/app.db` | Use `postgresql+psycopg://...` for Postgres |
 | `NOVELHOG_VERSION` | `latest` | Image tag that `compose.yaml` runs (a Compose setting, not read by the app) |
+| `NOVELHOG_CLAIM_TTL` | `300` | Seconds until the work of a worker that stopped responding is taken over |
+| `NOVELHOG_IDLE_SLEEP` | `30` | Seconds the worker waits when there is no work |
+
+!!! note "Variables set on the worker only"
+    If an override file sets one of these variables on `novelhog-worker` alone, move it to `.env`. Otherwise the
+    settings page does not know about it and offers an edit that the worker ignores.
 
 ## The host check
 
@@ -20,7 +69,8 @@ name in `NOVELHOG_ALLOWED_HOSTS`. To open novelhog on your LAN by a host name, f
 
 ## Web Push
 
-Push notifications need an HTTPS origin (`NOVELHOG_PUBLIC_URL`) and a contact (`NOVELHOG_VAPID_SUBJECT`).
+Push notifications need an HTTPS origin (`NOVELHOG_PUBLIC_URL`) and a contact (`NOVELHOG_VAPID_SUBJECT`,
+or **Push contact** on the settings page).
 Service workers, and so installing novelhog as an app, need HTTPS too (`localhost` excepted).
 See [Reverse proxy](reverse-proxy.md).
 
