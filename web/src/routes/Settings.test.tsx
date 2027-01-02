@@ -19,6 +19,7 @@ const LONGEST = 'Check for new chapters at least every';
 const DELAY = 'Pause between requests';
 const PAGES = 'Table of contents pages per sync';
 const CONTACT = 'Push contact';
+const PUBLIC_URL = 'Public URL';
 
 type Reply = () => Response | Promise<Response>;
 
@@ -121,6 +122,7 @@ describe('Settings (rendered through App at /settings)', () => {
         '40',
         '1600',
         '',
+        '',
       ]);
       expect(within(row(SHORTEST)).getByText('hours')).toBeInTheDocument();
       expect(within(row(LONGEST)).getByText('days')).toBeInTheDocument();
@@ -144,7 +146,6 @@ describe('Settings (rendered through App at /settings)', () => {
     it('shows unset access settings without inputs', async () => {
       await open();
       expect(within(row('Allowed hosts')).getByText('not set')).toBeInTheDocument();
-      expect(within(row('Public URL')).getByText('not set')).toBeInTheDocument();
       expect(within(row('Private network')).getByText('blocked')).toBeInTheDocument();
       expect(within(row('Allowed hosts')).queryByRole('textbox')).not.toBeInTheDocument();
     });
@@ -234,12 +235,29 @@ describe('Settings (rendered through App at /settings)', () => {
 
     it('notes that push also needs the public URL, while that is not set', async () => {
       await open();
-      expect(within(row(CONTACT)).getByText(/NOVELHOG_PUBLIC_URL/)).toBeInTheDocument();
+      expect(within(row(CONTACT)).getByText(/need the public URL/)).toBeInTheDocument();
     });
 
     it('leaves the note out once the public URL is set', async () => {
       await open(makeConfig({ public_url: { value: 'https://n.test', source: 'env' } }));
-      expect(within(row(CONTACT)).queryByText(/NOVELHOG_PUBLIC_URL/)).not.toBeInTheDocument();
+      expect(within(row(CONTACT)).queryByText(/need the public URL/)).not.toBeInTheDocument();
+    });
+
+    it('notes that a saved public URL does not open novelhog under that name', async () => {
+      await open();
+      expect(field(PUBLIC_URL)).toHaveAccessibleDescription(/NOVELHOG_ALLOWED_HOSTS/);
+    });
+
+    it('leaves that note out for a public URL from the environment', async () => {
+      await open(makeConfig({ public_url: { value: 'https://n.test', source: 'env' } }));
+      expect(field(PUBLIC_URL)).toHaveAttribute('readonly');
+      expect(field(PUBLIC_URL)).not.toHaveAccessibleDescription(/NOVELHOG_ALLOWED_HOSTS/);
+    });
+
+    it('shows an example for each text field', async () => {
+      await open();
+      expect(field(CONTACT)).toHaveAttribute('placeholder', 'mailto:you@example.com');
+      expect(field(PUBLIC_URL)).toHaveAttribute('placeholder', 'https://novels.example.com');
     });
   });
 
@@ -252,6 +270,13 @@ describe('Settings (rendered through App at /settings)', () => {
       expect(sent).toEqual([
         { refresh_min_interval: 43200, vapid_subject: 'mailto:me@example.com' },
       ]);
+    });
+
+    it('sends a public URL as typed', async () => {
+      await open();
+      await retype(PUBLIC_URL, 'https://n.test');
+      await userEvent.click(button('Save'));
+      expect(sent).toEqual([{ public_url: 'https://n.test' }]);
     });
 
     it('sends null for "Use default", after showing the default', async () => {

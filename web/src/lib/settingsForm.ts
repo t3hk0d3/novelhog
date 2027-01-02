@@ -7,6 +7,7 @@ export interface SettingsField {
   unit?: string;
   /** What a special value means. */
   hint?: string;
+  placeholder?: string;
   factor?: number;
 }
 
@@ -48,12 +49,17 @@ export const GROUPS: SettingsGroup[] = [
       { key: 'image_max_dimension', label: 'Shrink to', unit: 'px', hint: '0 = off' },
     ],
   },
-  { title: 'Notifications', fields: [{ key: 'vapid_subject', label: 'Push contact' }] },
+  {
+    title: 'Notifications',
+    fields: [
+      { key: 'vapid_subject', label: 'Push contact', placeholder: 'mailto:you@example.com' },
+      { key: 'public_url', label: 'Public URL', placeholder: 'https://novels.example.com' },
+    ],
+  },
   {
     title: 'Access',
     fields: [
       { key: 'allowed_hosts', label: 'Allowed hosts' },
-      { key: 'public_url', label: 'Public URL' },
       { key: 'allow_private_fetch', label: 'Private network' },
     ],
   },

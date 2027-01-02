@@ -20,8 +20,8 @@ SHOWN = [
     "max_image_pixels",
     "image_max_dimension",
     "vapid_subject",
-    "allowed_hosts",
     "public_url",
+    "allowed_hosts",
     "allow_private_fetch",
 ]
 HIDDEN = [
@@ -83,7 +83,7 @@ class TestGetConfig__WithOneSettingFromEachSource:
 
     def test_get_config__reports_the_settings_that_cannot_be_edited(self, response: Any) -> None:
         shown = items(response)
-        assert [key for key in SHOWN if not shown[key]["editable"]] == SHOWN[-3:]
+        assert [key for key in SHOWN if not shown[key]["editable"]] == SHOWN[-2:]
         assert shown["allowed_hosts"]["value"] == ["extra.test"]
         assert shown["allowed_hosts"]["default"] == []
         assert shown["allow_private_fetch"]["value"] is False
@@ -182,7 +182,6 @@ class TestPatchConfig__WithAKeyThatIsNotEditable:
         ("key", "value"),
         [
             ("allowed_hosts", ["evil.test"]),
-            ("public_url", "https://evil.test"),
             ("allow_private_fetch", True),
             ("database_url", "sqlite://"),
             ("nonsense", None),
@@ -242,6 +241,36 @@ class TestPatchConfig__WithAContactThatEnablesPush:
         assert keys is not None
         webpush = client.get("/api/v1/settings").json()["notifications"]["channels"]["webpush"]
         assert webpush == {"enabled": True, "vapid_public_key": keys.public_key}
+
+
+class TestPatchConfig__WithAPublicUrl:
+    URL = "https://saved.test"
+
+    @pytest.fixture
+    def saved(self, make_client: Callable[..., TestClient]) -> TestClient:
+        """A client without a public URL in its environment, after saving one."""
+        client = make_client(public_url=None)
+        assert items(patch(client, public_url=self.URL))["public_url"]["value"] == self.URL
+        return client
+
+    def test_patch_config__enables_push_when_a_contact_is_set(
+        self, saved: TestClient, repo: Repo
+    ) -> None:
+        assert vapid.load(repo) is not None
+        channels = saved.get("/api/v1/settings").json()["notifications"]["channels"]
+        assert channels["webpush"]["enabled"] is True
+
+    def test_patch_config__does_not_let_its_host_through(self, saved: TestClient) -> None:
+        response = saved.get(CONFIG, headers={"Host": "saved.test"})
+        assert response.status_code == 403
+        assert response.json()["error"]["code"] == "host_not_allowed"
+
+    def test_patch_config__does_not_let_its_host_through_after_a_restart(
+        self, saved: TestClient, make_client: Callable[..., TestClient]
+    ) -> None:
+        restarted = make_client(public_url=None)
+        assert items(restarted.get(CONFIG))["public_url"]["value"] == self.URL
+        assert restarted.get(CONFIG, headers={"Host": "saved.test"}).status_code == 403
 
 
 class TestPatchConfig__FromAnotherOrigin:

@@ -26,25 +26,27 @@ Nothing needs a restart. The worker uses a change from its next task on, within 
 | Largest image | `NOVELHOG_MAX_IMAGE_PIXELS` | `40000000` (40 megapixels) | 10000 to 200000000 pixels |
 | Shrink to | `NOVELHOG_IMAGE_MAX_DIMENSION` | `1600` | 100 to 20000 pixels on the longest side, or 0 to keep the size |
 | Push contact | `NOVELHOG_VAPID_SUBJECT` | unset | `mailto:you@example.com` or `https://example.com` |
+| Public URL | `NOVELHOG_PUBLIC_URL` | unset | An HTTPS address without a path, such as `https://novels.example.com` |
 
 The ranges apply to values saved on the page; environment variables are not checked against them.
 
 - novelhog checks a novel at the shortest interval while it gets new chapters, and ever less often, up to the
   longest, while it does not. A new interval applies from each novel's next check; checks already planned stay.
+- A public URL saved on the page is used only for push notifications. Set as a variable, its host also passes
+  [the host check](#the-host-check).
 - The image limits apply to images downloaded from then on. Stored images are kept as they are.
 
 ## Set with environment variables only
 
-The page shows these three but cannot change them:
+The page shows these two but cannot change them:
 
 | Variable | Default | |
 |---|---|---|
 | `NOVELHOG_ALLOWED_HOSTS` | unset | Extra comma-separated host names the API accepts |
-| `NOVELHOG_PUBLIC_URL` | unset | External HTTPS URL; its host passes the API's host check |
 | `NOVELHOG_ALLOW_PRIVATE_FETCH` | `false` | `true` lets the worker fetch from private network addresses |
 
 !!! warning "There is no login"
-    Anyone who can open novelhog can also change the settings on the page. That is why the three settings above,
+    Anyone who can open novelhog can also change the settings on the page. That is why the two settings above,
     which protect novelhog and your network, can only be changed where novelhog is installed.
 
 These are not shown on the page:
@@ -76,14 +78,15 @@ pass the variable to the container yourself:
 ## The host check
 
 The API answers only requests addressed to an IP address, `localhost`, the host of `NOVELHOG_PUBLIC_URL` or a
-name in `NOVELHOG_ALLOWED_HOSTS`. To open novelhog on your LAN by a host name, for example
-`http://homeserver:8080`, add that name: `NOVELHOG_ALLOWED_HOSTS=homeserver`. Otherwise the page shows
-"This host name is not allowed".
+name in `NOVELHOG_ALLOWED_HOSTS`. Only the variables count, not a public URL saved on the settings page.
+
+To open novelhog on your LAN by a host name, for example `http://homeserver:8080`, add that name:
+`NOVELHOG_ALLOWED_HOSTS=homeserver`. Otherwise the page shows "This host name is not allowed".
 
 ## Web Push
 
-Push notifications need an HTTPS origin (`NOVELHOG_PUBLIC_URL`) and a contact (`NOVELHOG_VAPID_SUBJECT`,
-or **Push contact** on the settings page).
+Push notifications need an HTTPS origin (`NOVELHOG_PUBLIC_URL`) and a contact (`NOVELHOG_VAPID_SUBJECT`).
+Both can also be set on the settings page, as **Public URL** and **Push contact**.
 Service workers, and so installing novelhog as an app, need HTTPS too (`localhost` excepted).
 See [Reverse proxy](reverse-proxy.md).
 

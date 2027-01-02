@@ -182,6 +182,7 @@ def create_app(
     app.state.sse_poll_s = sse_poll_s
     app.state.sse_keepalive_s = sse_keepalive_s
 
+    # Only the environment's URL: a saved one must not widen the host check (there is no login).
     public_host = urlsplit(settings.public_url).hostname if settings.public_url else None
     app.add_middleware(OriginChecks, public_host=public_host, allowed_hosts=settings.allowed_hosts)
     _register_error_handlers(app)

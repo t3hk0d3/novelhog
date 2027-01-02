@@ -172,7 +172,7 @@ class Worker:
                     self._channels,
                     owner=settings.worker_id,
                     ttl=settings.claim_ttl,
-                    public_url=settings.public_url or "",
+                    public_url=self._source.current().public_url or "",
                 )
                 behind = report.advanced and report.events >= dispatcher.BATCH
                 if not behind or self._stop.is_set() or self._monotonic() >= deadline:

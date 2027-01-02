@@ -33,8 +33,9 @@ These are the same settings as the `NOVELHOG_*` variables of the Docker install;
 [Configuration](configuration.md) for what the host check and push notifications need.
 
 An option set here shows as locked on novelhog's own [settings page](configuration.md#the-settings-page), which
-covers the refresh intervals, the download pause and the image limits. Leave `vapid_subject` empty to set the push
-contact there.
+covers the refresh intervals, the download pause and the image limits. The push contact
+and public URL can be set there too, if you leave those options empty. Only the option lets novelhog be opened
+under the public URL's name.
 
 ### FlareSolverr
 

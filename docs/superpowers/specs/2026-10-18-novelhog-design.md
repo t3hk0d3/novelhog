@@ -1521,7 +1521,7 @@ default. Which settings the page shows and edits, and their ranges, are in secti
 |---|---|---|
 | `NOVELHOG_DATA_DIR` | `/data` | Holds `db/` (default SQLite location) and `static/` |
 | `NOVELHOG_DATABASE_URL` | `sqlite:////data/db/app.db` | SQLAlchemy URL; `postgresql+psycopg://…` for Postgres |
-| `NOVELHOG_PUBLIC_URL` | — (required for push) | External HTTPS URL, used in push links, the VAPID claim and the host check |
+| `NOVELHOG_PUBLIC_URL` | — (required for push) | External HTTPS URL, used in push links, the VAPID claim and the host check; one saved on the settings page is used for push only |
 | `NOVELHOG_VAPID_SUBJECT` | — (required for push) | `mailto:` contact for the VAPID claim |
 | `NOVELHOG_ALLOWED_HOSTS` | — | Extra comma-separated host names the API accepts (§5.9) |
 | `NOVELHOG_FLARESOLVERR_URL` | `http://flaresolverr:8191` | |

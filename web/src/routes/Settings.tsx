@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState, type SubmitEvent } from 'react';
-import { api, ApiError, type Config, type ConfigValues } from '../api/client';
+import { api, ApiError, type Config, type ConfigItem, type ConfigValues } from '../api/client';
 import { ConnectionStatus } from '../components/ConnectionStatus';
 import { SettingField } from '../components/SettingField';
 import { useToast } from '../components/Toast';
@@ -10,12 +10,21 @@ import { errorMessage } from '../lib/errors';
 import { GROUPS, rangeProblem, readEdits, type Edit, type Edits } from '../lib/settingsForm';
 
 const SAVED = 'Saved. The worker uses the new settings from its next task.';
-const PUSH_NOTE =
-  'Push notifications also need the public URL: set NOVELHOG_PUBLIC_URL where novelhog is installed.';
+const PUSH_NOTE = 'Push notifications also need the public URL.';
+const PUBLIC_URL_NOTE =
+  'The address notifications open. To open novelhog under this name, also add the name to NOVELHOG_ALLOWED_HOSTS where novelhog is installed.';
 const ACCESS_NOTE =
   'These protect novelhog and your network. novelhog has no login, so they can only be changed with environment variables.';
 
 type Problems = Partial<Record<string, string>>;
+
+/** A remark below the setting `key`, where its value alone could mislead. */
+function noteFor(key: string, publicUrl: ConfigItem | undefined): string | undefined {
+  if (key === 'vapid_subject' && publicUrl?.value === null) return PUSH_NOTE;
+  // The host check trusts a public URL only from the environment.
+  if (key === 'public_url' && publicUrl?.source !== 'env') return PUBLIC_URL_NOTE;
+  return undefined;
+}
 
 /** The settings page (`/settings`): what the server uses, and the values it may save. */
 export function Settings() {
@@ -117,8 +126,6 @@ function SettingsForm({ config }: { config: Config }) {
             {group.fields.map((field) => {
               const item = items.get(field.key);
               if (item === undefined) return null;
-              const needsUrl =
-                field.key === 'vapid_subject' && items.get('public_url')?.value === null;
               return (
                 <SettingField
                   key={field.key}
@@ -126,7 +133,7 @@ function SettingsForm({ config }: { config: Config }) {
                   item={item}
                   edit={edits[field.key]}
                   problem={problems[field.key]}
-                  note={needsUrl ? PUSH_NOTE : undefined}
+                  note={noteFor(field.key, items.get('public_url'))}
                   onEdit={(edit) => {
                     change(field.key, edit);
                   }}

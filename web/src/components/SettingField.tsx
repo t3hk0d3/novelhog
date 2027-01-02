@@ -57,7 +57,7 @@ export function SettingField({ field, item, edit, problem, note, onEdit }: Setti
               type="text"
               inputMode={item.min === null ? 'text' : 'decimal'}
               autoComplete="off"
-              placeholder={item.min === null ? 'mailto:you@example.com' : undefined}
+              placeholder={field.placeholder}
               value={text}
               readOnly={item.source === 'env'}
               aria-invalid={problem !== undefined}

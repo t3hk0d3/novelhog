@@ -614,3 +614,23 @@ class TestRun__WhenTheSettingsCannotBeRead:
             assert stop.waits == [5.0, 7.0, IDLE]
         finally:
             own.engine.dispose()
+
+
+class TestStep__AfterAPublicUrlWasStored:
+    def test_step__notification_links_use_it(
+        self, repo: Repo, adapter: FakeAdapter, fetcher: FakeFetcher, live: Settings,
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:  # fmt: skip
+        used: list[str] = []
+        real = dispatcher.dispatch
+
+        def spy(*args: Any, **kwargs: Any) -> dispatcher.DispatchReport:
+            used.append(kwargs["public_url"])
+            return real(*args, **kwargs)
+
+        monkeypatch.setattr(dispatcher, "dispatch", spy)
+        worker = make_worker(repo, adapter, fetcher, live, tmp_path, RecordingStop())
+        worker.step()
+        repo.settings.update_overrides({"public_url": "https://saved.test"})
+        worker.step()
+        assert used == ["", "https://saved.test"]

@@ -25,8 +25,8 @@ BASE: dict[str, object] = {
     "max_image_pixels": 40000000,
     "image_max_dimension": 1600,
     "vapid_subject": None,
-    "allowed_hosts": (),
     "public_url": None,
+    "allowed_hosts": (),
     "allow_private_fetch": False,
 }
 RANGES = [
@@ -55,7 +55,7 @@ class TestShown:
 
     def test_shown__only_the_access_settings_are_read_only(self) -> None:
         read_only = [spec.key for spec in SHOWN if not spec.editable]
-        assert read_only == ["allowed_hosts", "public_url", "allow_private_fetch"]
+        assert read_only == ["allowed_hosts", "allow_private_fetch"]
 
 
 class TestValidate__WithAValueInsideTheRange:
@@ -142,6 +142,43 @@ class TestValidate__WithAVapidSubject:
     @pytest.mark.parametrize("value", CONTACTS)
     def test_validate__accepts_nothing_py_vapid_refuses(self, value: str) -> None:
         assert py_vapid._check_sub(value)  # noqa: SLF001 - the check that decides at send time
+
+
+class TestValidate__WithAPublicUrl:
+    @pytest.mark.parametrize(
+        "value",
+        [
+            "https://novels.example.com",
+            "https://novels.example.com/",
+            "https://Homeserver:8443",
+            "https://192.168.1.5",
+        ],
+    )
+    def test_validate__accepts_an_https_origin(self, value: str) -> None:
+        assert validate("public_url", value) == value
+
+    @pytest.mark.parametrize(
+        "value",
+        [
+            "http://novels.example.com",
+            "novels.example.com",
+            "https://",
+            "https://user:secret@novels.example.com",
+            "https://novels.example.com/books",
+            "https://novels.example.com?x=1",
+            "https://novels.example.com:port",
+            "https://novels.example.com ",
+            "https://novels.example.com\n",
+            "https://n\ud800.example.com",
+            "https://" + "a" * 193,
+            "",
+            5,
+            ["https://novels.example.com"],
+        ],
+    )
+    def test_validate__rejects_anything_else(self, value: object) -> None:
+        error = refused("public_url", value)
+        assert (error.code, error.details) == ("invalid_setting", {"key": "public_url"})
 
 
 class TestValidate__WithAKeyThatIsNotEditable:

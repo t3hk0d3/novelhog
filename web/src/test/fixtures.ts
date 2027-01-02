@@ -76,11 +76,11 @@ const CONFIG_ROWS: ConfigRow[] = [
   ['max_image_pixels', 40000000, 10000, 200000000],
   ['image_max_dimension', 1600, 0, 20000],
   ['vapid_subject', null, null, null],
-  ['allowed_hosts', [], null, null],
   ['public_url', null, null, null],
+  ['allowed_hosts', [], null, null],
   ['allow_private_fetch', false, null, null],
 ];
-const READ_ONLY = ['allowed_hosts', 'public_url', 'allow_private_fetch'];
+const READ_ONLY = ['allowed_hosts', 'allow_private_fetch'];
 
 /** A /config body with every setting at its default; `overrides` change items by key. */
 export function makeConfig(overrides: Record<string, Partial<ConfigItem>> = {}): Config {

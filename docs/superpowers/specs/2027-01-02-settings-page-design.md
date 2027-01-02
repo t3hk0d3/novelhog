@@ -41,7 +41,7 @@ protections.
 
 Keys are the variable name without `NOVELHOG_`, in lower case.
 
-**Editable (8).** The database accepts only these ranges. Environment variables keep today's parsing, without
+**Editable (9).** The database accepts only these ranges. Environment variables keep today's parsing, without
 ranges, so no existing install stops starting.
 
 | Key | Type | Accepted | Default |
@@ -54,11 +54,16 @@ ranges, so no existing install stops starting.
 | `max_image_pixels` | whole number | 10000 to 200000000 | 40000000 |
 | `image_max_dimension` | whole pixels | 0 (off), or 100 to 20000 | 1600 |
 | `vapid_subject` | text | `mailto:name@domain.tld`, or `https://host.tld` with no port or path; at most 200 characters, printable ASCII | unset |
+| `public_url` | text | `https://host`, with an optional port and trailing slash; at most 200 characters | unset |
+
+A saved `public_url` is used for notifications only: links, icons and whether push is enabled. The host check (v1
+section 5.9) keeps trusting only the environment's, read at startup. Otherwise anyone who can open the page could
+let another host name through, and a typo could lock everyone out. (Changed on 2027-01-02; it was read-only.)
 
 The `vapid_subject` rule is no looser than the check in `py_vapid`, which refuses to sign anything else: a looser
 rule would save a contact with which every push fails.
 
-**Shown, not editable (3):** `allowed_hosts`, `public_url`, `allow_private_fetch`. There is no login, and these
+**Shown, not editable (2):** `allowed_hosts`, `allow_private_fetch`. There is no login, and these
 decide which host names reach the API and whether the worker may contact private addresses.
 
 **Not shown (10):** `database_url` (can hold a password), `http_port`, `flaresolverr_url`, `worker_id`,
@@ -169,9 +174,9 @@ Images
   Largest download [ 2 ] MB   Largest image [ 40 ] megapixels   Shrink to [ 1600 ] px (0 = off)
 Notifications
   Push contact     [ mailto:you@example.com ]
+  Public URL       [ https://novels.example.com ]
 Access (set with environment variables)
   Allowed hosts    n.example.com
-  Public URL       not set
   Private network  blocked
 
                                                   [ Discard ]  [ Save ]
@@ -185,6 +190,8 @@ Access (set with environment variables)
 - An error from the server appears next to its field and keeps what was typed. A network failure shows the usual
   toast. Success shows a toast: "Saved. The worker uses the new settings from its next task."
 - The push contact has a note that push also needs the public URL, when that is unset.
+- The public URL has a note, unless the environment sets it, that opening novelhog under that name also needs
+  `NOVELHOG_ALLOWED_HOSTS`.
 - Query key `['config']`, gated on `useLiveReady`. A save stores the response there and invalidates
   `['settings']`, so the notifications bell follows a changed contact.
 - On phones, labels sit above fields and the Save bar stays at the bottom.

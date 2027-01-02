@@ -15,14 +15,24 @@ MAX_INTERVAL = "refresh_max_interval"
 _DELAY = "request_delay"
 _DIMENSION = "image_max_dimension"
 _CONTACT = "vapid_subject"
+_PUBLIC_URL = "public_url"
 _SMALLEST_DIMENSION = 100
-_MAX_CONTACT = 200
+_MAX_TEXT = 200
 _DOMAIN = r"[a-z0-9-]+(\.[a-z0-9-]+)+"
 # No looser than `py_vapid`, which refuses to sign for any other contact. The name is printable
 # ASCII without "@": NUL cannot be stored in PostgreSQL, nor half a surrogate pair be sent.
 _CONTACT_FORM = re.compile(
     rf"mailto:[!-?A-~]+@{_DOMAIN}|https://{_DOMAIN}", re.IGNORECASE | re.ASCII
 )
+
+# An origin: the app is always served from the root, and links are built by appending a path.
+_PUBLIC_URL_FORM = re.compile(
+    r"https://[a-z0-9-]+(\.[a-z0-9-]+)*(:[0-9]{1,5})?/?", re.IGNORECASE | re.ASCII
+)
+_TEXTS = {
+    _CONTACT: (_CONTACT_FORM, "Must be mailto:name@example.com or https://example.com"),
+    _PUBLIC_URL: (_PUBLIC_URL_FORM, "Must be an address like https://novels.example.com"),
+}
 
 
 class Source(StrEnum):
@@ -52,8 +62,9 @@ SHOWN: tuple[SettingSpec, ...] = (
     SettingSpec("max_image_pixels", minimum=10000, maximum=200000000),
     SettingSpec(_DIMENSION, minimum=0, maximum=20000),
     SettingSpec(_CONTACT),
+    # A saved one is for notifications only: the host check trusts just the environment's.
+    SettingSpec(_PUBLIC_URL),
     SettingSpec("allowed_hosts", editable=False),
-    SettingSpec("public_url", editable=False),
     SettingSpec("allow_private_fetch", editable=False),
 )
 _EDITABLE = {spec.key: spec for spec in SHOWN if spec.editable}
@@ -82,13 +93,10 @@ def require_editable(key: str) -> SettingSpec:
     return spec
 
 
-def _contact(value: object) -> str:
-    if (
-        not isinstance(value, str)
-        or len(value) > _MAX_CONTACT
-        or _CONTACT_FORM.fullmatch(value) is None
-    ):
-        raise _invalid(_CONTACT, "Must be mailto:name@example.com or https://example.com")
+def _text(key: str, value: object) -> str:
+    form, message = _TEXTS[key]
+    if not isinstance(value, str) or len(value) > _MAX_TEXT or form.fullmatch(value) is None:
+        raise _invalid(key, message)
     return value
 
 
@@ -96,7 +104,7 @@ def validate(key: str, value: object) -> Value:
     """Return `value` in the setting's type, or raise `ValidationFailed` naming the key."""
     spec = require_editable(key)
     if spec.minimum is None or spec.maximum is None:
-        return _contact(value)
+        return _text(key, value)
     whole = key != _DELAY
     if isinstance(value, bool) or not isinstance(value, int if whole else (int, float)):
         raise _invalid(key, "Must be a whole number" if whole else "Must be a number")
