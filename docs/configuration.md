@@ -23,7 +23,7 @@ Nothing needs a restart. The worker uses a change from its next task on, within 
 | Table of contents pages per sync | `NOVELHOG_MAX_TOC_PAGES` | `1000` | 1 to 100000 |
 | Largest download | `NOVELHOG_MAX_IMAGE_BYTES` | `2097152` (2 MB) | 1024 to 52428800 (50 MB) bytes |
 | Largest image | `NOVELHOG_MAX_IMAGE_PIXELS` | `40000000` (40 megapixels) | 10000 to 200000000 pixels |
-| Shrink images to | `NOVELHOG_IMAGE_MAX_DIMENSION` | `1600` | 100 to 20000 pixels on the longest side, or 0 to keep the size |
+| Shrink to | `NOVELHOG_IMAGE_MAX_DIMENSION` | `1600` | 100 to 20000 pixels on the longest side, or 0 to keep the size |
 | Push contact | `NOVELHOG_VAPID_SUBJECT` | unset | `mailto:you@example.com` or `https://example.com` |
 
 The ranges apply to values saved on the page; environment variables are not checked against them.

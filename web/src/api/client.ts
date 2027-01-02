@@ -16,6 +16,10 @@ export type Export = Schemas['Export'];
 export type ExportCreate = Omit<Schemas['ExportCreate'], 'format' | 'skip_missing'> &
   Partial<Pick<Schemas['ExportCreate'], 'format' | 'skip_missing'>>;
 export type Settings = Schemas['SettingsOut'];
+export type Config = Schemas['ConfigOut'];
+export type ConfigItem = Schemas['ConfigItem'];
+/** New values by key; null returns a setting to its default. */
+export type ConfigValues = Record<string, number | string | null>;
 export type Subscription = Schemas['Subscription'];
 export type Task = Schemas['Task'];
 export type WebpushSubscriptionCreate = Schemas['WebpushSubscriptionCreate'];
@@ -72,6 +76,8 @@ export interface ChapterQuery {
 
 export const api = {
   getSettings: () => request<Settings>('GET', '/settings'),
+  getConfig: () => request<Config>('GET', '/config'),
+  updateConfig: (values: ConfigValues) => request<Config>('PATCH', '/config', { values }),
   listHosts: () => request<Host[]>('GET', '/hosts'),
   listNovels: () => request<Novel[]>('GET', '/novels'),
   createNovel: (body: NovelCreate) => request<Novel>('POST', '/novels', body),
